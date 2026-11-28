@@ -43,7 +43,7 @@ sealed interface Watching {
  * Only the line's documents are queried (index: firebase/firestore.indexes.json).
  */
 class ProfileSync(
-    private val uid: String, private val profileId: String, private val lineId: String, private val deviceId: String,
+    private val uid: String, private val profileId: String, private val lineId: String,
     private val deviceName: String, private val onChange: () -> Unit
 ) {
     private val db = FirebaseFirestore.getInstance()
@@ -83,7 +83,6 @@ class ProfileSync(
 
     fun stop() {
         flush()
-        setNowPlaying(null)
         listeners.forEach { it.remove() }
         listeners.clear()
     }
@@ -151,28 +150,6 @@ class ProfileSync(
         val batch = db.batch()
         keys.forEach { pending.remove(it); batch.delete(profile.collection("progress").document(it)) }
         batch.commit()
-    }
-
-    // ---------------------------------------------------------------- now playing
-
-    // users/{uid}/devices/{deviceId}: while this phone streams from the line, other phones pause their downloads
-    // (lines often allow one connection). lastSeen is refreshed every minute, so a phone that dies stops counting.
-    private var nowPlaying: Map<String, Any>? = null
-    private var presenceJob: Job? = null
-
-    fun setNowPlaying(title: String?, kind: String? = null) {
-        val was = nowPlaying != null
-        nowPlaying = title?.let { mapOf("lineId" to lineId, "kind" to (kind ?: "movie"), "title" to it.take(200)) }
-        presenceJob?.cancel()
-        presenceJob = null
-        if (nowPlaying != null) presenceJob = scope.launch { while (true) { delay(60_000); writePresence() } }
-        if (nowPlaying != null || was) writePresence()
-    }
-
-    private fun writePresence() {
-        db.collection("users").document(uid).collection("devices").document(deviceId).set(
-            mapOf("name" to deviceName.take(80), "platform" to "android", "lastSeen" to FieldValue.serverTimestamp(), "nowPlaying" to nowPlaying)
-        )
     }
 
     // ---------------------------------------------------------------- documents

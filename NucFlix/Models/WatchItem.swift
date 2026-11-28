@@ -386,79 +386,35 @@ final class DownloadManager: NSObject, URLSessionDownloadDelegate {
         }
     }
     private var concurrencyLimit: Int {
+        // This iPhone's own stream comes first: downloads step aside while it plays from the line. Other
+        // devices in the household don't count (each has its own connection and bandwidth).
+        if isStreamingHere { return 0 }
         let lineSlots = max(1, lineMaxConnections ?? Self.maxConcurrentDownloadsLimit)
-        // Streams come first. With an unknown limit, assume the line is full while anyone watches.
-        let free = streamsInUse == 0 ? lineSlots : (lineMaxConnections == nil ? 0 : max(0, lineSlots - streamsInUse))
-        return min(maxConcurrentDownloads, free)
+        return min(maxConcurrentDownloads, lineSlots)
     }
 
-    // MARK: Streams on the line
+    // MARK: This iPhone's stream
 
-    /// Streams pulling from the line right now: this iPhone's player and other devices in the household
-    /// (see `StreamPresence`). Each uses one of the line's connections, so downloads only get what's left;
-    /// on a 1-connection line they pause while anyone watches and resume when they stop.
-    private(set) var streamsInUse = 0
-    /// Who is watching, for "Paused while Living Room TV is watching".
-    private(set) var watchingDeviceNames: [String] = []
-    /// A fresh "how many streams are on the line?" answer, for when iOS wakes the app in the background
-    /// (the live listener isn't running then).
-    @ObservationIgnored var streamCheck: (() async -> (count: Int, names: [String]))?
-    var isPausedForStreaming: Bool { streamsInUse > 0 && concurrencyLimit == 0 && hasPendingDownloads }
+    /// True while this iPhone's player streams from the line (see `StreamPresence`). Downloading at the same
+    /// time takes a second connection and the phone's bandwidth, which makes the stream buffer or gets it
+    /// refused, so downloads pause and pick up again when playback stops.
+    private(set) var isStreamingHere = false
+    var isPausedForStreaming: Bool { isStreamingHere && hasPendingDownloads }
 
-    /// A tiny delayed request on the background session. Its completion wakes the app to check whether
-    /// the line is free again, since nothing else would while downloads are parked in the background.
+    /// Older versions left a delayed probe request on the background session; it's cancelled if it shows up.
     static let streamProbeID = "nucflix.stream-probe"
-    private static let streamProbeURL = URL(string: "https://www.gstatic.com/generate_204")!
-    private static let streamProbeDelay: TimeInterval = 120
-    @ObservationIgnored private var streamProbePending = false
 
-    /// Main thread.
-    func setStreamsInUse(_ count: Int, deviceNames: [String]) {
-        if watchingDeviceNames != deviceNames { watchingDeviceNames = deviceNames }
-        if count != streamsInUse {
-            streamsInUse = count
-            enforceConcurrencyLimit()
-            advanceQueueIfNeeded()
-            persistStateNow()
-        }
-        scheduleStreamProbeIfNeeded()
-    }
-
-    private func scheduleStreamProbeIfNeeded() {
-        guard isPausedForStreaming, !streamProbePending,
-              UIApplication.shared.applicationState != .active else { return }
-        streamProbePending = true
-        var request = URLRequest(url: Self.streamProbeURL)
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        let task = backgroundSession.downloadTask(with: request)
-        task.taskDescription = Self.streamProbeID
-        task.earliestBeginDate = Date().addingTimeInterval(Self.streamProbeDelay)
-        task.countOfBytesClientExpectsToSend = 300
-        task.countOfBytesClientExpectsToReceive = 600
-        task.resume()
-    }
-
-    /// Main thread. The probe came back: ask again whether anyone is still watching.
-    private func streamProbeFinished() {
-        streamProbePending = false
-        guard hasPendingDownloads else { return }
-        checkStreamsThen { }
-    }
-
-    /// Runs a fresh stream check under a short background assertion (the app may only be awake for
-    /// seconds), applies it, then calls `then`. Without a checker it applies nothing.
-    private func checkStreamsThen(_ then: @escaping () -> Void) {
-        guard let streamCheck else {
-            then()
-            return
-        }
-        let assertion = UIApplication.shared.beginBackgroundTask(withName: "NucFlixStreamCheck")
-        Task { @MainActor in
-            let streams = await streamCheck()
-            self.setStreamsInUse(streams.count, deviceNames: streams.names)
-            then()
-            if assertion != .invalid { UIApplication.shared.endBackgroundTask(assertion) }
-        }
+    /// Main thread. Returns true when a running transfer had to stop for the stream (its connection may still
+    /// count at the provider for a moment).
+    @discardableResult
+    func setStreamingHere(_ streaming: Bool) -> Bool {
+        guard streaming != isStreamingHere else { return false }
+        let wasTransferring = !downloadTasks.isEmpty
+        isStreamingHere = streaming
+        enforceConcurrencyLimit()
+        advanceQueueIfNeeded()
+        persistStateNow()
+        return streaming && wasTransferring
     }
 
     /// Between pieces the line is free for a moment. In the foreground the live stream count is current;
@@ -472,11 +428,7 @@ final class DownloadManager: NSObject, URLSessionDownloadDelegate {
                 self.beginDownload(active: current, clearsFailure: false)
             }
         }
-        if UIApplication.shared.applicationState == .active {
-            startIfAllowed()
-        } else {
-            checkStreamsThen(startIfAllowed)
-        }
+        startIfAllowed()
     }
     /// Provider answers that mean "this line has no free connection right now" (or rate limiting).
     private static let busyStatusCodes: Set<Int> = [429, 458, 503, 509, 884]
@@ -766,7 +718,7 @@ final class DownloadManager: NSObject, URLSessionDownloadDelegate {
                 continue
             }
             if itemID == Self.streamProbeID {
-                streamProbePending = true
+                task.cancel()
                 continue
             }
             let key = DownloadTaskKey(kind: .background, task: task)
@@ -965,8 +917,6 @@ final class DownloadManager: NSObject, URLSessionDownloadDelegate {
             queue: .main
         ) { [weak self] _ in
             self?.handOffForegroundTasksToBackground()
-            // The live stream listener stops once suspended: make sure something wakes us to resume.
-            self?.scheduleStreamProbeIfNeeded()
         }
         center.addObserver(
             forName: UIApplication.willEnterForegroundNotification,
@@ -2046,10 +1996,7 @@ final class DownloadManager: NSObject, URLSessionDownloadDelegate {
         let kind = DownloadSessionKind(session: session)
         progressThrottleTimes.removeValue(forKey: DownloadTaskKey(kind: kind, task: task))
         let itemID = task.taskDescription
-        if itemID == Self.streamProbeID {
-            DispatchQueue.main.async { [weak self] in self?.streamProbeFinished() }
-            return
-        }
+        if itemID == Self.streamProbeID { return }
         let nsError = error.map { $0 as NSError }
         let resumeData = nsError?.userInfo[NSURLSessionDownloadTaskResumeData] as? Data
         // Present when the system cancelled a background-session transfer (user force-quit the app,

@@ -47,7 +47,7 @@ You bring the IPTV subscription; NucFlix doesn't provide or host any content.
 ### 📱 iPhone
 - Live TV with a TV guide (EPG), Movies and Series
 - Plays almost anything (MKV, TS, HLS…) with **MobileVLCKit**
-- **Smart Downloads** for offline viewing: they pause while anyone in the household is streaming from the line (most IPTV lines allow one connection), pick up where they stopped, and delete episodes once they've been watched
+- **Smart Downloads** for offline viewing: they pause while you stream on the same phone (so playback doesn't buffer or get refused by the provider), pick up where they stopped, and delete episodes once they've been watched
 - **AirPlay** and **Picture-in-Picture**
 - **X-Ray** in the player: who's in the scene, trivia, the full cast and actor pages
 - **Next episode when the credits start**, dead-channel check and smart search (see [Smart features](#-smart-features))

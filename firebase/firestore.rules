@@ -8,7 +8,7 @@ rules_version = '2';
 //     progress/{contentKey}            watch position per title, contentKey = "<lineId>:<kind>:<id>"
 //     favorites/{contentKey}           My List / favourite channels
 //   members/{deviceUid}                paired TVs (anonymous Firebase users) allowed into this household
-//   devices/{deviceUid}                presence + "now playing" per device
+//   devices/{deviceUid}                legacy "now playing" presence (older app versions write it; nothing reads it now)
 //   markers/{contentKey}               where credits start / the intro ends, found once and shared by every device
 //   lineTags/{lineId}                  AI category tags (kids-safe, adult, language, genre); written by Cloud Functions
 //   kidsTitles/{lineId}                AI kids-suitability score per title, for kids profiles; written by Cloud Functions
@@ -138,7 +138,7 @@ service cloud.firestore {
         allow write: if false;
       }
 
-      // Presence / now playing. Paired TVs write only their own document; the owner's phones any.
+      // Legacy presence (iPhone < this release, Fire TV <= 2.5.0, Android <= 0.6.0 still write it). Paired TVs write only their own document; the owner's phones any.
       match /devices/{deviceUid} {
         allow read: if canAccess(uid);
         allow create, update: if (isOwner(uid) || (isMember(uid) && request.auth.uid == deviceUid))

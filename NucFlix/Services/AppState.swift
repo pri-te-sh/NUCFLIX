@@ -682,7 +682,6 @@ final class AppState {
         activePlayback = nil
         cloudSync?.stop()
         cloudSync = nil
-        StreamPresence.shared.stop()
         activeProfileID = nil
         activeLineID = nil
         isKidsProfile = false
@@ -751,7 +750,6 @@ final class AppState {
         let sync = CloudSync(appState: self, uid: uid, profileID: profile.id, lineID: line.id)
         cloudSync = sync
         sync.start()
-        StreamPresence.shared.start(uid: uid, lineID: line.id)
         if sameLine && userInfo != nil {
             scheduleHomeFeedRebuild(delay: 0)
         } else {

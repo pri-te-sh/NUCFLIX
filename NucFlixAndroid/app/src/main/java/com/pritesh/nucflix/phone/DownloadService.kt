@@ -48,7 +48,7 @@ class DownloadService : Service() {
         val left = app.downloads.items.count { it.state != DownloadItem.State.DONE && it.state != DownloadItem.State.FAILED && it.state != DownloadItem.State.PAUSED }
         when (item?.state) {
             DownloadItem.State.WAITING_FOR_LINE -> b.setContentTitle("Downloads paused")
-                .setContentText("${app.downloads.watching.joinToString().ifEmpty { "Someone" }} is watching on this line")
+                .setContentText(if (app.downloads.streamingNow) "Until you stop watching on this phone" else "Waiting for a free connection on your IPTV line")
             DownloadItem.State.DOWNLOADING -> b.setContentTitle("Downloading ${item.title}").setContentText(item.subtitle ?: "$left in the queue")
                 .setProgress(100, (item.fraction * 100).toInt(), item.total <= 0)
             else -> b.setContentTitle("NucFlix downloads").setContentText(if (left > 0) "$left in the queue" else "Finishing up")

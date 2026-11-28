@@ -87,6 +87,8 @@ struct IPTVPlayerView: View {
     @State private var itemObserverTokens: [NSObjectProtocol] = []
     @State private var stallRecoveryTask: Task<Void, Never>?
     @State private var stallRetryCount: Int = 0
+    /// Waits for a download's connection to close before the stream opens (see `loadStream`).
+    @State private var handoffTask: Task<Void, Never>?
     @State private var isDismissed: Bool = false
     @State private var lastSavedProgressSecond: Double = 0
     @State private var originalBrightness: CGFloat?
@@ -94,6 +96,7 @@ struct IPTVPlayerView: View {
 
     private static let progressSaveInterval: Double = 15
     private static let maxStallRetries: Int = 3
+    private static let downloadHandoffDelay: TimeInterval = 2
 
     private var cleanTitle: String {
         XtreamTextFormatter.format(item.title).cleanTitle
@@ -272,6 +275,7 @@ struct IPTVPlayerView: View {
             endCountdownTask?.cancel()
             hideControlsTask?.cancel()
             avEngineSetupTask?.cancel()
+            handoffTask?.cancel()
             saveCurrentProgressAndCleanup()
             AirPlayCastRemuxServer.shared.stopSession()
             teardownRemoteCommands()
@@ -1350,10 +1354,27 @@ struct IPTVPlayerView: View {
             playerError = "Unable to construct a valid stream URL for this item."
             return
         }
-        // Streaming from the line takes its connection: downloads step aside (playing a download doesn't).
-        StreamPresence.shared.setStreaming(url.isFileURL ? nil : item)
+        // Streaming from the line takes a connection: this phone's downloads pause (playing a download doesn't).
+        let downloadStopped = StreamPresence.shared.setStreaming(url.isFileURL ? nil : item)
         appState.setPlayingItem(item.id)
 
+        handoffTask?.cancel()
+        handoffTask = nil
+        guard downloadStopped else {
+            startEngine(with: url)
+            return
+        }
+        // A download had the line a moment ago. Providers keep counting a closed connection briefly, and on a
+        // 1-connection line the stream would be refused, so give it a moment first.
+        isBuffering = true
+        handoffTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(Self.downloadHandoffDelay * 1_000_000_000))
+            guard !Task.isCancelled, !isDismissed, currentStreamURL == url else { return }
+            startEngine(with: url)
+        }
+    }
+
+    private func startEngine(with url: URL) {
         if useVLCEngine {
             AirPlayCastRemuxServer.shared.stopSession()
             isRemuxedCastActive = false

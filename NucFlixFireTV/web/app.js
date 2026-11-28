@@ -3517,7 +3517,6 @@
       else this.render();
       stage.classList.add('video-passthrough');
       VideoAPI.start(item.url, item.uid, item.resume || 0);
-      Cloud.setNowPlaying({ kind: item.kind, title: item.title }); // phones pause downloads meanwhile
       PlayerAI.start(item);
       if (this.aspect !== 'fit') VideoAPI.setAspect(this.aspect);
       logTaste(item.kind, item.data || item.series || item.channel || { cleanName: item.title, categoryId: item.categoryId }, 'play', 3.0);
@@ -3622,7 +3621,7 @@
           status.innerHTML = `<div class="err-body"><b>⚠ ${esc(st.error || 'Playback error')}</b>
             <span>${/off air/.test(st.error || '')
               ? 'Press <b>OK</b> to try again, or <b>▲ ▼</b> to switch channels.'
-              : 'Most IPTV lines allow one stream at a time — make sure it isn’t playing on another device or through a VPN, then press <b>OK</b> to try again.'}</span></div>`;
+              : 'Your IPTV line may be using all its connections — stop playback on another device (or a VPN), then press <b>OK</b> to try again.'}</span></div>`;
         } else if (st.buffering || st.event === 'loading' || st.event === 'reconnecting') {
           status.hidden = false;
           status.classList.remove('error');
@@ -3905,7 +3904,6 @@
       this.saveProgress();
       PlayerAI.stop();
       Cloud.flush();
-      Cloud.setNowPlaying(null);
       this.cancelNext(true);
       clearTimeout(this.osdTimer);
       clearTimeout(this.seekTimer);

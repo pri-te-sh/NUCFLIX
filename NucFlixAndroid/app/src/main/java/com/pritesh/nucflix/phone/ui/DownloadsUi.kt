@@ -127,8 +127,8 @@ fun DownloadsScreen(library: Library, onBack: () -> Unit) {
                 }
             }
             if (downloads.items.any { it.state == DownloadItem.State.WAITING_FOR_LINE }) item {
-                Text("Paused while ${downloads.watching.joinToString(" and ").ifEmpty { "someone" }} ${if (downloads.watching.size > 1) "are" else "is"} " +
-                    "watching on this line (it allows a limited number of connections). Downloads carry on afterwards.",
+                Text(if (downloads.streamingNow) "Paused while you're watching: downloading while you stream on this phone makes playback buffer. Downloads carry on afterwards."
+                    else "Waiting for a free connection on your IPTV line. Downloads carry on by themselves.",
                     color = Color(0xFFF5C518), fontSize = 13.sp)
             }
             if (downloads.items.isEmpty()) item { Text("Download movies and episodes to watch them without using your line.", color = NucColors.Muted) }

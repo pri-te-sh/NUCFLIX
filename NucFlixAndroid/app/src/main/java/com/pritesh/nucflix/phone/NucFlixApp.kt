@@ -48,7 +48,5 @@ class NucFlixApp : Application() {
         downloads = DownloadManager(this)
         library = Library(this, downloads)
         downloads.lines = { cloud.lines }
-        downloads.deviceId = library.deviceId
-        downloads.streamingHere = { library.streamingLineId }
     }
 }

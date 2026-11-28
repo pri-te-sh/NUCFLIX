@@ -6,9 +6,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
-import com.google.firebase.firestore.DocumentSnapshot
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.ListenerRegistration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -66,15 +63,16 @@ data class DownloadItem(
 }
 
 /**
- * Downloads to the app's own storage, one at a time, in pieces. Before each piece it checks the line: IPTV lines
- * often allow one connection, so while anyone in the household streams from it (their "now playing" presence),
- * downloads wait and carry on afterwards. Same rules as the iPhone app.
+ * Downloads to the app's own storage, one at a time, in pieces. While this phone streams from a line, downloads
+ * pause (a download next to the player takes a second connection and the phone's bandwidth, so the stream buffers
+ * or the provider refuses it) and carry on afterwards. Other devices in the household don't count: they stream on
+ * their own. Same rules as the iPhone app.
  */
 class DownloadManager(private val context: Context) {
     private val prefs = context.getSharedPreferences("nucflix.downloads", Context.MODE_PRIVATE)
     var items by mutableStateOf(emptyList<DownloadItem>()); private set
-    /** Names of the devices streaming from the line right now (downloads wait for them). */
-    var watching by mutableStateOf(emptyList<String>()); private set
+    /** True while this phone's player streams from a line (downloads wait for it). */
+    var streamingNow by mutableStateOf(false); private set
     /** Smart downloads: delete an episode once it's been watched (default on, as on the iPhone). */
     var deleteWatched by mutableStateOf(prefs.getBoolean("deleteWatched", true)); private set
 
@@ -85,16 +83,13 @@ class DownloadManager(private val context: Context) {
 
     private val dir = File(context.filesDir, "downloads").apply { mkdirs() }
     private val index = File(dir, "index.json")
-    private var presence: ListenerRegistration? = null
-    private var presenceKey: String? = null
-    private var devices: List<DocumentSnapshot> = emptyList()
+    /** The piece being downloaded right now, so a stream that starts can close it at once. */
+    @Volatile private var transfer: HttpURLConnection? = null
+    /** The line this phone's player streams from, if any. */
+    @Volatile private var streamingHere: String? = null
 
-    /** Set by the app: the line logins (to build URLs), this phone's own presence id, and whether it streams now. */
+    /** Set by the app: the line logins (to build URLs). */
     var lines: () -> List<CloudLine> = { emptyList() }
-    var deviceId: String = ""
-    var streamingHere: () -> String? = { null } // the line this phone streams from, if any
-    /** Connections the provider allows per line (from its login answer); unknown lines count as 1. */
-    val maxConnections = HashMap<String, Int>()
 
     init {
         items = runCatching { JSONArray(index.readText()).let { a -> (0 until a.length()).map { DownloadItem.from(a.getJSONObject(it)) } } }.getOrDefault(emptyList())
@@ -149,36 +144,20 @@ class DownloadManager(private val context: Context) {
     @Synchronized
     private fun edit(id: String, change: (DownloadItem) -> DownloadItem) = update(items.map { if (it.id == id) change(it) else it })
 
-    // ---------------------------------------------------------------- line presence
+    // ---------------------------------------------------------------- this phone's stream
 
-    /** Follows the household's devices (for whether the line is in use). */
-    fun watchPresence(uid: String?) {
-        if (uid == presenceKey) return
-        presence?.remove()
-        presence = null
-        presenceKey = uid
-        if (uid == null) return
-        presence = FirebaseFirestore.getInstance().collection("users").document(uid).collection("devices").addSnapshotListener { snap, _ ->
-            devices = snap?.documents.orEmpty()
-            watching = streamsOn(null)
-        }
+    /**
+     * The player started (a line id) or stopped (null) streaming from a line. A piece in flight is closed straight
+     * away so the stream gets the connection; the queue carries on once playback stops. Returns true when a piece
+     * was in flight (its connection may still count at the provider for a moment). Main thread.
+     */
+    fun setStreamingHere(lineId: String?): Boolean {
+        streamingHere = lineId
+        streamingNow = lineId != null
+        val conn = transfer ?: return false
+        if (lineId != null) Thread { runCatching { conn.disconnect() } }.start()
+        return lineId != null
     }
-
-    /** Devices streaming from [lineId] (any line when null), this phone included, seen in the last 150 s. */
-    private fun streamsOn(lineId: String?): List<String> {
-        val now = System.currentTimeMillis()
-        val others = devices.filter { d ->
-            if (d.id == deviceId) return@filter false
-            @Suppress("UNCHECKED_CAST") val np = d.get("nowPlaying") as? Map<String, Any?> ?: return@filter false
-            val seen = d.getTimestamp("lastSeen", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time ?: 0
-            (lineId == null || np["lineId"] == lineId) && now - seen < 150_000
-        }.map { it.getString("name") ?: "Another device" }
-        val here = streamingHere()
-        return if (here != null && (lineId == null || here == lineId)) others + "This phone" else others
-    }
-
-    /** A free connection on the line for a download (streams always come first). */
-    private fun lineFree(lineId: String) = streamsOn(lineId).size < (maxConnections[lineId] ?: 1)
 
     // ---------------------------------------------------------------- the download loop (run by DownloadService)
 
@@ -195,10 +174,10 @@ class DownloadManager(private val context: Context) {
             }
             val line = lines().firstOrNull { it.id == next.lineId }
             if (line == null) { edit(next.id) { it.copy(state = DownloadItem.State.FAILED, error = "Its IPTV line was removed.") }; continue }
-            if (!lineFree(line.id)) {
+            if (streamingHere != null) {
                 edit(next.id) { it.copy(state = DownloadItem.State.WAITING_FOR_LINE) }
                 onProgress(item(next.id))
-                delay(15_000)
+                delay(5_000)
                 continue
             }
             edit(next.id) { it.copy(state = DownloadItem.State.DOWNLOADING, error = null) }
@@ -215,7 +194,8 @@ class DownloadManager(private val context: Context) {
                 }
             }.onFailure { e ->
                 android.util.Log.w("NucFlixDownloads", "${now.id} at ${now.bytes}/${now.total}: $e")
-                val busy = e is BusyLine
+                // Closed for this phone's stream: not a dropped connection, just wait for playback to stop.
+                val busy = e is BusyLine || streamingHere != null
                 // A dropped connection is retried a few times, later and later (as on the iPhone), before giving up.
                 val tries = (retries[now.id] ?: 0) + 1
                 val retry = !busy && e is java.io.IOException && tries <= RETRY_DELAYS.size
@@ -228,7 +208,7 @@ class DownloadManager(private val context: Context) {
                             error = if (e is java.io.IOException) "The connection kept dropping. Tap to try again." else e.message ?: "Download failed.")
                     }
                 }
-                if (busy) delay(15_000) else if (retry) delay(RETRY_DELAYS[tries - 1])
+                if (e is BusyLine) delay(15_000) else if (retry) delay(RETRY_DELAYS[tries - 1])
             }
             onProgress(item(next.id))
         }
@@ -252,7 +232,9 @@ class DownloadManager(private val context: Context) {
             setRequestProperty("User-Agent", XtreamClient.USER_AGENT)
             setRequestProperty("Range", "bytes=$offset-${offset + PIECE - 1}")
         }
+        transfer = conn
         try {
+            if (streamingHere != null) return@withContext false // a stream started meanwhile
             val code = conn.responseCode
             // Providers' "no free connection" answers (and rate limiting): wait, don't fail.
             if (code in setOf(403, 429, 458, 503, 509, 884)) throw BusyLine()
@@ -269,6 +251,10 @@ class DownloadManager(private val context: Context) {
                     while (true) {
                         val cur = item(id)
                         if (cur == null || cur.state != DownloadItem.State.DOWNLOADING) return@withContext false // paused / removed
+                        if (streamingHere != null) {
+                            edit(id) { it.copy(state = DownloadItem.State.WAITING_FOR_LINE, bytes = written) }
+                            return@withContext false
+                        }
                         val n = input.read(buf)
                         if (n < 0) break
                         out.write(buf, 0, n)
@@ -282,12 +268,13 @@ class DownloadManager(private val context: Context) {
             val size = total ?: written
             written >= size
         } finally {
+            transfer = null
             conn.disconnect()
         }
     }
 
     companion object {
-        /** Between pieces the line is re-checked, so a stream that starts gets the connection within a piece. */
+        /** Size of one ranged request (a stream that starts closes the current one at once). */
         const val PIECE = 32L * 1024 * 1024
         private val RETRY_DELAYS = longArrayOf(2_000, 5_000, 15_000, 30_000, 60_000)
     }

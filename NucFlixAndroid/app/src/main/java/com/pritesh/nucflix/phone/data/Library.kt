@@ -1,7 +1,6 @@
 package com.pritesh.nucflix.phone.data
 
 import android.content.Context
-import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -103,9 +102,12 @@ class Library(private val context: Context, private val downloads: DownloadManag
 
     /** The line this phone streams from right now (downloads wait while it does), set by the player. */
     var streamingLineId: String? = null
+        private set
 
-    val deviceId by lazy {
-        "android-" + (Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: "device")
+    /** The player streams from [lineId] (null: stopped). True when a download had to let go of the line for it. */
+    fun streamFrom(lineId: String?): Boolean {
+        streamingLineId = lineId
+        return downloads.setStreamingHere(lineId)
     }
 
     /** Starts (or keeps) the session for this profile + line; cheap to call on every recomposition. */
@@ -118,14 +120,13 @@ class Library(private val context: Context, private val downloads: DownloadManag
             sessionKey = newSession
             sync?.stop()
             smart?.stop()
-            sync = ProfileSync(uid, profile.id, line.id, deviceId, ProfileSync.deviceName()) {
+            sync = ProfileSync(uid, profile.id, line.id, ProfileSync.deviceName()) {
                 revision++
                 refreshUpNext()
                 // Once the history has arrived the feed can be personal (later changes wait for the next refresh).
                 if (!feedHasHistory && sync?.loaded == true) refreshFeed()
                 sync?.let { downloads.removeWatched(it.progress) }
             }.also { it.start() }
-            downloads.watchPresence(uid)
             smart = SmartData(uid, line.id) { scheduleRefilter(1500) }.also { it.start(watchKids = profile.kids) }
             upNext.clear()
             feed = null; feedHasHistory = false
@@ -138,7 +139,6 @@ class Library(private val context: Context, private val downloads: DownloadManag
             raw = null
             catalog = FilteredCatalog.EMPTY
             load()
-            scope.launch { client?.maxConnections()?.let { downloads.maxConnections[line.id] = it } }
         } else if (newFilter != filterKey) {
             scheduleRefilter(0)
         }

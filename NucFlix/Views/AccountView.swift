@@ -403,17 +403,16 @@ struct DownloadsView: View {
         .padding(.vertical, 12)
     }
 
-    /// Your line has one connection: downloads wait while anyone in the household is watching.
+    /// Downloads wait while this iPhone streams from the line.
     private var streamingPauseBanner: some View {
-        let who = downloadManager.watchingDeviceNames.first.map { "\($0) is" } ?? "Someone is"
-        return HStack(spacing: 10) {
+        HStack(spacing: 10) {
             Image(systemName: "pause.circle")
                 .foregroundStyle(.white)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Paused while \(who) watching")
+                Text("Paused while you're watching")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
-                Text("Your IPTV line allows one stream at a time. Downloads pick up again when playback stops.")
+                Text("Downloading while you stream on this \(UIDevice.current.model) makes playback buffer. Downloads pick up again when playback stops.")
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.7))
             }

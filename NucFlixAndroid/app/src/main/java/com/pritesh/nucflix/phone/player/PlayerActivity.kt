@@ -150,6 +150,8 @@ class PlayerActivity : ComponentActivity() {
     private var applyingPrefs = false
     private var playerView: PlayerView? = null
     private val scope = kotlinx.coroutines.MainScope()
+    /** Waits for a download's connection to close before the stream opens (see play). */
+    private var handoff: kotlinx.coroutines.Job? = null
     private val ai by lazy { PlayerAI(this, scope, app.cloud.uid, app.library.line?.id) { PlayerAI.grab(playerView) } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -245,15 +247,25 @@ class PlayerActivity : ComponentActivity() {
         savedPosition = req.resumeAt
         ai.start(req)
         applyTrackPrefs()
+        // Streaming from the line pauses this phone's downloads first (their connection closes at once); a downloaded
+        // file doesn't use the line, so downloads carry on.
+        val fromLine = !req.url.startsWith("file:")
+        val downloadStopped = app.library.streamFrom(if (fromLine) app.library.line?.id ?: "line" else null)
         player.setMediaSource(mediaSource(req))
         if (req.resumeAt > 5) player.seekTo((req.resumeAt * 1000).toLong())
-        player.prepare()
-        player.playWhenReady = true
-        // A downloaded file doesn't use the line: no "now playing", and downloads carry on.
-        val fromLine = !req.url.startsWith("file:")
-        app.library.streamingLineId = if (fromLine) app.library.line?.id else null
-        if (fromLine) app.library.sync?.setNowPlaying(req.title, if (req.live) "live" else if (req.watching is Watching.EpisodeItem) "episode" else "movie")
-        else app.library.sync?.setNowPlaying(null)
+        handoff?.cancel()
+        handoff = null
+        if (downloadStopped) {
+            // Providers keep counting a closed connection briefly; on a full line the player's first requests
+            // (an MKV seeks to its index at the end) would be refused, so give the download's a moment to go.
+            handoff = scope.launch {
+                delay(DOWNLOAD_HANDOFF_MS)
+                if (request === req) { player.prepare(); player.playWhenReady = true }
+            }
+        } else {
+            player.prepare()
+            player.playWhenReady = true
+        }
         if (req.live) app.library.sync?.saveProgress(req.watching, 0.0, 0.0, now = true)
     }
 
@@ -427,8 +439,7 @@ class PlayerActivity : ComponentActivity() {
         ai.stop()
         session?.release()
         scope.cancel()
-        app.library.sync?.setNowPlaying(null)
-        app.library.streamingLineId = null
+        app.library.streamFrom(null)
     }
 
     // ---------------------------------------------------------------- UI
@@ -688,6 +699,9 @@ class PlayerActivity : ComponentActivity() {
     }
 
     companion object {
+        /** How long a stream waits after a download on this phone let go of the line. */
+        private const val DOWNLOAD_HANDOFF_MS = 2_000L
+
         /** Episodes that start by themselves before "Are you still watching?". */
         private const val MAX_AUTOPLAYS = 3
 

@@ -423,7 +423,7 @@ struct MovieDetailView: View {
                 HStack(spacing: 8) {
                     Image(systemName: downloadManager.isPausedForStreaming ? "pause.circle" : "clock")
                         .font(.system(size: 15, weight: .bold))
-                    Text(downloadManager.isPausedForStreaming ? "Paused while someone is watching" : "Waiting to download")
+                    Text(downloadManager.isPausedForStreaming ? "Paused while you're watching" : "Waiting to download")
                         .font(.system(size: 14, weight: .bold))
                         .lineLimit(1)
                     Spacer()
