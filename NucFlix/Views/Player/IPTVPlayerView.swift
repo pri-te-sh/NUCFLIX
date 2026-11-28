@@ -1439,6 +1439,12 @@ struct IPTVPlayerView: View {
                 self.handlePlaybackEnded()
             }
         }
+        vlcDelegate.onError = {
+            Task { @MainActor in
+                guard !self.isDismissed, self.vlcPlayer === player else { return }
+                await self.explainPlaybackFailure()
+            }
+        }
         player.delegate = vlcDelegate
         self.vlcPlayer = player
         self.isPlaying = true
@@ -2278,9 +2284,29 @@ struct IPTVPlayerView: View {
 
 // MARK: - MobileVLCKit Delegate Bridge & Surface View
 
+extension IPTVPlayerView {
+    /// Both engines failed. On a line with few connections the usual cause is another device streaming: ask the
+    /// provider and say so plainly, otherwise show a generic message.
+    @MainActor
+    func explainPlaybackFailure() async {
+        var message = "This stream couldn't be played. Try again in a moment."
+        if let creds = appState.credentials,
+           let info = try? await XtreamAPIService.shared.authenticate(credentials: creds).userInfo,
+           let max = Int(info.maxConnections?.value ?? ""), max > 0,
+           let active = Int(info.activeCons?.value ?? ""), active >= max {
+            message = "Your IPTV line allows \(max) stream\(max == 1 ? "" : "s") at a time and "
+                + (active == 1 ? "one is" : "\(active) are") + " in use on another device. Stop playback there, then try again."
+        }
+        guard !isDismissed else { return }
+        isBuffering = false
+        playerError = message
+    }
+}
+
 final class VLCPlayerDelegateBridge: NSObject, VLCMediaPlayerDelegate {
     var onTimeChanged: (() -> Void)?
     var onEnded: (() -> Void)?
+    var onError: (() -> Void)?
 
     func mediaPlayerTimeChanged(_ aNotification: Notification) {
         onTimeChanged?()
@@ -2290,6 +2316,8 @@ final class VLCPlayerDelegateBridge: NSObject, VLCMediaPlayerDelegate {
         guard let player = aNotification.object as? VLCMediaPlayer else { return }
         if player.state == .ended {
             onEnded?()
+        } else if player.state == .error {
+            onError?()
         }
     }
 }

@@ -1568,6 +1568,16 @@
 
   const MAX_PROFILES = 10; // same limit as the iPhone app
 
+  /** The line under a player error: the connection check's answer when it has one. */
+  function errorAdvice(error, line) {
+    if (/off air/.test(error || '')) return 'Press <b>OK</b> to try again, or <b>▲ ▼</b> to switch channels.';
+    if (line && line.busy) {
+      return `Your IPTV line allows ${line.max} stream${line.max === 1 ? '' : 's'} at a time and ${line.active === 1 ? 'one is' : line.active + ' are'} in use on another device. Stop playback there, then press <b>OK</b> to try again.`;
+    }
+    if (line && line.busy === false) return 'The provider couldn’t play this stream right now. Press <b>OK</b> to try again.';
+    return 'Your IPTV line may be using all its connections — stop playback on another device (or a VPN), then press <b>OK</b> to try again.';
+  }
+
   const LOCK_ICON = '<svg viewBox="0 0 24 24" class="ico"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 
   /** Avatar tiles for "Who's watching?" and the switcher; `withAdd` appends the Add Profile tile. */
@@ -3619,9 +3629,7 @@
           status.hidden = false;
           status.classList.add('error');
           status.innerHTML = `<div class="err-body"><b>⚠ ${esc(st.error || 'Playback error')}</b>
-            <span>${/off air/.test(st.error || '')
-              ? 'Press <b>OK</b> to try again, or <b>▲ ▼</b> to switch channels.'
-              : 'Your IPTV line may be using all its connections — stop playback on another device (or a VPN), then press <b>OK</b> to try again.'}</span></div>`;
+            <span>${errorAdvice(st.error, this.lineCheck && this.lineCheck.item === this.item ? this.lineCheck : null)}</span></div>`;
         } else if (st.buffering || st.event === 'loading' || st.event === 'reconnecting') {
           status.hidden = false;
           status.classList.remove('error');
@@ -3652,6 +3660,20 @@
       }
     },
 
+    /** After a playback error: ask the provider whether the line's connections are all in use. */
+    checkLine() {
+      const item = this.item;
+      this.lineCheck = { item, busy: null };
+      XtreamAPI.authenticate(S.creds).then(d => {
+        const ui = (d && d.user_info) || {};
+        const max = Number(ui.max_connections) || 0, active = Number(ui.active_cons) || 0;
+        if (this.lineCheck && this.lineCheck.item === item) {
+          this.lineCheck = { item, busy: max > 0 && active >= max, max, active };
+          this.updateUI();
+        }
+      }).catch(() => { });
+    },
+
     onState(st) {
       if (!this.item || S.screen !== 'player') return;
       if (st.itemId != null && st.itemId !== this.item.uid) return; // late update from the previous item
@@ -3668,6 +3690,7 @@
           playLive(this.item.channel, this.item.channelList);
           return;
         }
+        this.checkLine();
         this.showOSD(true);
       }
       if (st.event === 'ended') {

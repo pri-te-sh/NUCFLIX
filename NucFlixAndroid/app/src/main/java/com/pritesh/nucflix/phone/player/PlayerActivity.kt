@@ -204,6 +204,16 @@ class PlayerActivity : ComponentActivity() {
                         return
                     }
                     error = "This stream couldn't be played (${e.errorCodeName.removePrefix("ERROR_CODE_").lowercase().replace('_', ' ')})."
+                    // The usual cause on a one-connection line: another device is streaming. Say so plainly.
+                    scope.launch {
+                        val info = app.library.client?.accountInfo() ?: return@launch
+                        val max = info.maxConnections ?: return@launch
+                        val active = info.activeConnections ?: return@launch
+                        if (active >= max && request === req) {
+                            error = "Your IPTV line allows $max stream${if (max == 1) "" else "s"} at a time and " +
+                                (if (active == 1) "one is" else "$active are") + " in use on another device. Stop playback there, then try again."
+                        }
+                    }
                 }
 
                 override fun onTracksChanged(tracks: Tracks) {

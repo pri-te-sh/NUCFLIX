@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iptv-proxy dashboard</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%224%22 fill=%22%232563eb%22/%3E%3Cpath d=%22M6 4.5v7l5.5-3.5z%22 fill=%22white%22/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #f4f5f7; --panel: #ffffff; --ink: #16181d; --muted: #646b78; --line: #e3e6eb;
+  --soft: #f0f2f5; --accent: #2563eb; --accent-soft: rgba(37,99,235,.12);
+  --prov: #d97706; --prov-soft: rgba(217,119,6,.14);
+  --ok: #15803d; --ok-soft: rgba(21,128,61,.12); --warn: #b45309; --warn-soft: rgba(180,83,9,.13);
+  --bad: #c62828; --bad-soft: rgba(198,40,40,.12);
+  --radius: 12px; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1115; --panel: #171a21; --ink: #e8eaee; --muted: #9aa1ad; --line: #272b34;
+    --soft: #1e222a; --accent: #6b9bff; --accent-soft: rgba(107,155,255,.16);
+    --prov: #f0a43a; --prov-soft: rgba(240,164,58,.16);
+    --ok: #4ade80; --ok-soft: rgba(74,222,128,.13); --warn: #fbbf24; --warn-soft: rgba(251,191,36,.14);
+    --bad: #f87171; --bad-soft: rgba(248,113,113,.14);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 48px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 18px; }
+h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
+h2 { font-size: 15px; margin: 0; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px;
+  background: var(--soft); color: var(--muted); font-size: 12px; white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
+.spacer { flex: 1; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(12, 1fr); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; min-width: 0; }
+.span-12 { grid-column: span 12; } .span-8 { grid-column: span 8; } .span-4 { grid-column: span 4; }
+@media (max-width: 900px) { .span-8, .span-4 { grid-column: span 12; } }
+.card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.card-head .sub { color: var(--muted); font-size: 12.5px; }
+button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+  padding: 7px 13px; border-radius: 8px; cursor: pointer; }
+button:hover:not(:disabled) { background: var(--soft); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.primary:hover:not(:disabled) { filter: brightness(1.08); background: var(--accent); }
+button:disabled { opacity: .55; cursor: default; }
+button.small { padding: 3px 9px; font-size: 12px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; padding: 5px 11px; font-size: 12.5px; }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+/* speed test */
+.st { display: grid; grid-template-columns: 260px 1fr; gap: 16px; align-items: stretch; }
+@media (max-width: 720px) { .st { grid-template-columns: 1fr; } }
+.gauge { background: var(--soft); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; justify-content: center; }
+.gauge .phase { color: var(--muted); font-size: 12.5px; min-height: 18px; }
+.gauge .big { font-size: 46px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.gauge .big small { font-size: 16px; font-weight: 500; color: var(--muted); margin-left: 4px; }
+.bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; margin: 10px 0 12px; }
+.bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s linear; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; min-width: 0; }
+.tile .k { color: var(--muted); font-size: 12px; }
+.tile .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 2px; white-space: nowrap; }
+.tile .v small { font-size: 12.5px; font-weight: 500; color: var(--muted); margin-left: 3px; }
+.tile .d { color: var(--muted); font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
+.tile.prov { border-color: var(--prov-soft); background: linear-gradient(0deg, var(--prov-soft), transparent 70%); }
+.verdict { margin-top: 12px; padding: 11px 13px; border-radius: 10px; background: var(--soft); display: none; }
+.verdict b { display: block; margin-bottom: 3px; }
+.verdict ul { margin: 4px 0 0; padding-left: 18px; color: var(--muted); }
+.path { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; margin: 0 0 12px; flex-wrap: wrap; }
+.path span.node { padding: 2px 8px; border-radius: 6px; background: var(--soft); color: var(--ink); }
+
+/* checks */
+.checks { list-style: none; margin: 0; padding: 0; }
+.checks li { display: grid; grid-template-columns: 20px 1fr; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+.checks li:first-child { border-top: 0; padding-top: 0; }
+.ic { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; margin-top: 1px; }
+.ic.ok { background: var(--ok-soft); color: var(--ok); } .ic.warn { background: var(--warn-soft); color: var(--warn); }
+.ic.bad { background: var(--bad-soft); color: var(--bad); } .ic.info { background: var(--soft); color: var(--muted); }
+.checks .t { font-weight: 550; } .checks .s { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+code { font-family: var(--mono); font-size: 12px; background: var(--soft); padding: 1px 5px; border-radius: 4px; }
+
+/* traffic */
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+canvas { width: 100%; height: 190px; display: block; margin-top: 12px; }
+
+/* tables */
+.tw { overflow-x: auto; margin: 0 -16px; padding: 0 16px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th { text-align: left; color: var(--muted); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.req { font-family: var(--mono); font-size: 11.5px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+td.note { color: var(--muted); max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
+.empty { color: var(--muted); padding: 14px 0 4px; text-align: center; }
+.badge { display: inline-block; padding: 1px 7px; border-radius: 5px; font-size: 11.5px; background: var(--soft); color: var(--muted); }
+.badge.ok { background: var(--ok-soft); color: var(--ok); } .badge.warn { background: var(--warn-soft); color: var(--warn); }
+.badge.bad { background: var(--bad-soft); color: var(--bad); } .badge.k { background: var(--accent-soft); color: var(--accent); }
+.how { color: var(--muted); font-size: 11px; margin-left: 4px; }
+.wait { display: flex; height: 7px; width: 110px; border-radius: 4px; overflow: hidden; background: var(--soft); }
+.wait i { display: block; height: 100%; }
+.wait .p { background: var(--prov); } .wait .c { background: var(--accent); }
+.waitlbl { color: var(--muted); font-size: 11px; margin-top: 3px; }
+.hint { color: var(--muted); font-size: 12px; margin-top: 10px; }
+.hint i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; vertical-align: -1px; margin: 0 4px 0 8px; }
+.err { color: var(--bad); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>iptv-proxy</h1>
+    <span class="chip" id="ver">…</span>
+    <span class="chip"><span class="dot" id="live-dot"></span><span id="live-txt">Connecting…</span></span>
+    <span class="spacer"></span>
+    <span class="chip" id="you">…</span>
+    <span class="chip" id="uptime">…</span>
+  </header>
+
+  <div class="grid">
+    <section class="card span-8" aria-labelledby="st-h">
+      <div class="card-head">
+        <h2 id="st-h">Speed test</h2>
+        <span class="sub">Measures both legs of the path a stream takes.</span>
+      </div>
+      <div class="path">
+        <span class="node">This device</span> ⇄ <span id="leg1">your connection</span> ⇄
+        <span class="node">Mini PC proxy</span> ⇄ <span>home internet</span> ⇄ <span class="node">IPTV provider</span>
+      </div>
+      <div class="st">
+        <div class="gauge">
+          <div class="phase" id="phase">Ready</div>
+          <div class="big"><span id="gauge">—</span><small id="gauge-unit">Mbps</small></div>
+          <div class="bar"><i id="prog"></i></div>
+          <div class="btns">
+            <button class="primary" id="run-all">Run full test</button>
+            <button id="run-link" title="Only the connection between this device and the mini PC">This device only</button>
+            <button id="run-prov" title="Only the connection between the mini PC and the provider">Provider only</button>
+          </div>
+        </div>
+        <div class="tiles">
+          <div class="tile"><div class="k">Latency to proxy</div><div class="v" id="r-ping">—</div><div class="d" id="r-ping-d">round trip</div></div>
+          <div class="tile"><div class="k">Download · 1 connection</div><div class="v" id="r-dl1">—</div><div class="d">what one video stream gets</div></div>
+          <div class="tile"><div class="k">Download · 4 connections</div><div class="v" id="r-dl4">—</div><div class="d">what the line can carry</div></div>
+          <div class="tile"><div class="k">Upload to proxy</div><div class="v" id="r-up">—</div><div class="d" id="r-up-d">this device → mini PC</div></div>
+          <div class="tile prov"><div class="k">Provider → mini PC</div><div class="v" id="r-prov">—</div><div class="d" id="r-prov-d">downloads part of a real movie</div></div>
+        </div>
+      </div>
+      <div class="verdict" id="verdict"></div>
+    </section>
+
+    <section class="card span-4" aria-labelledby="ck-h">
+      <div class="card-head"><h2 id="ck-h">Checks</h2></div>
+      <ul class="checks" id="checks"></ul>
+    </section>
+
+    <section class="card span-12" aria-labelledby="tr-h">
+      <div class="card-head">
+        <h2 id="tr-h">Live traffic</h2>
+        <span class="sub">last 5 minutes, in Mbps</span>
+        <span class="spacer"></span>
+        <div class="legend"><span><i style="background:var(--accent)"></i>to players</span><span><i style="background:var(--prov)"></i>from provider</span></div>
+      </div>
+      <div class="tiles">
+        <div class="tile"><div class="k">To players now</div><div class="v" id="t-out">—</div></div>
+        <div class="tile"><div class="k">From provider now</div><div class="v" id="t-in">—</div></div>
+        <div class="tile"><div class="k">Open requests</div><div class="v" id="t-act">—</div><div class="d" id="t-act-d"></div></div>
+        <div class="tile"><div class="k">Sent since start</div><div class="v" id="t-tot">—</div><div class="d" id="t-tot-d"></div></div>
+      </div>
+      <canvas id="chart" aria-label="Throughput over the last five minutes"></canvas>
+    </section>
+
+    <section class="card span-12" aria-labelledby="ac-h">
+      <div class="card-head"><h2 id="ac-h">Playing now</h2><span class="sub" id="ac-sub"></span></div>
+      <div class="tw"><table>
+        <thead><tr><th>Client</th><th>Type</th><th>Request</th><th class="num">Time</th><th class="num">Now</th><th class="num">Average</th><th class="num">Sent</th><th>Waiting on</th></tr></thead>
+        <tbody id="active"></tbody>
+      </table></div>
+      <div class="hint">Waiting on:<i style="background:var(--prov)"></i>provider<i style="background:var(--accent)"></i>player's connection.
+        For movies, a mostly blue bar means the viewer's internet is the limit; mostly orange means the provider is.
+        Live TV arrives in real time, so orange is normal there; blue above about 30% means the viewer's connection can't keep up.</div>
+    </section>
+
+    <section class="card span-12" aria-labelledby="rc-h">
+      <div class="card-head">
+        <h2 id="rc-h">Recent requests</h2>
+        <span class="spacer"></span>
+        <div class="seg" role="group" aria-label="Filter">
+          <button data-f="all" aria-pressed="true">All</button>
+          <button data-f="problems" aria-pressed="false">Problems <span id="prob-n"></span></button>
+          <button data-f="streams" aria-pressed="false">Streams</button>
+          <button data-f="tests" aria-pressed="false">Tests</button>
+        </div>
+      </div>
+      <div class="tw"><table>
+        <thead><tr><th>Time</th><th>Client</th><th>Type</th><th>Request</th><th>Result</th><th class="num">Size</th><th class="num">Took</th><th class="num">Average</th><th>Notes</th></tr></thead>
+        <tbody id="recent"></tbody>
+      </table></div>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const H = { "X-Requested-With": "ui" };
+const api = (p, o = {}) => fetch("api/" + p, { cache: "no-store", ...o, headers: { ...H, ...(o.headers || {}) } });
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const mbps = (bytes, ms) => (ms > 0 ? (bytes * 8) / ms / 1000 : 0);
+const fmtM = (v) => (v == null || isNaN(v) ? "—" : v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2));
+const fmtMbps = (v) => fmtM(v) + "<small>Mbps</small>";
+function fmtBytes(n) {
+  if (n >= 1 << 30) return (n / (1 << 30)).toFixed(2) + " GB";
+  if (n >= 1 << 20) return (n / (1 << 20)).toFixed(1) + " MB";
+  if (n >= 1 << 10) return (n / (1 << 10)).toFixed(0) + " KB";
+  return n + " B";
+}
+function fmtDur(ms) {
+  if (ms < 1000) return Math.round(ms) + " ms";
+  const s = ms / 1000;
+  if (s < 60) return s.toFixed(1) + " s";
+  const m = Math.floor(s / 60), h = Math.floor(m / 60);
+  if (h) return h + "h " + String(m % 60).padStart(2, "0") + "m";
+  return m + "m " + String(Math.floor(s % 60)).padStart(2, "0") + "s";
+}
+const howText = { network: "home network / Tailscale", login: "IPTV login", link: "signed link", token: "secret link" };
+const streamKinds = new Set(["movie", "series", "live", "catch-up", "segment"]);
+const testKinds = new Set(["speed test", "provider test"]);
+const benign = (e) => !e || e === "player closed the connection";
+const isProblem = (r) => r.status >= 400 || !benign(r.err);
+
+let S = null;           // last stats
+let filter = "all";
+const prev = new Map(); // flow id -> {bytes, t}
+const rate = new Map(); // flow id -> Mbps
+const res = {};         // speed test results
+let prov = null;        // provider test result
+let testing = false;
+
+// ---------- polling ----------
+async function poll() {
+  if (document.hidden) return;
+  try {
+    const r = await api("stats?recent=150");
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    S = await r.json();
+    $("live-dot").className = "dot ok";
+    $("live-txt").textContent = "Live";
+    render();
+  } catch (e) {
+    $("live-dot").className = "dot bad";
+    $("live-txt").textContent = "Can't reach the proxy";
+  }
+}
+
+function render() {
+  $("ver").textContent = "v" + S.version;
+  $("uptime").textContent = "up " + fmtDur(S.uptime * 1000);
+  $("you").textContent = "you: " + S.you.ip + " · " + (howText[S.you.how] || S.you.how);
+  $("leg1").textContent = S.you.tailscale ? "Tailscale (UDP tunnel)" : S.you.private ? "home network" : "internet (TCP)";
+
+  const pts = S.series, last = pts.slice(-3);
+  const out = last.reduce((a, p) => a + p.out, 0) / 3, inn = last.reduce((a, p) => a + p.in, 0) / 3;
+  $("t-out").innerHTML = fmtMbps(out * 8 / 1e6);
+  $("t-in").innerHTML = fmtMbps(inn * 8 / 1e6);
+  const streams = S.active.filter((f) => streamKinds.has(f.kind));
+  $("t-act").textContent = S.active.length;
+  $("t-act-d").textContent = streams.length + " video stream" + (streams.length === 1 ? "" : "s");
+  $("t-tot").textContent = fmtBytes(S.totals.bytesOut);
+  $("t-tot-d").textContent = S.totals.requests + " requests · " + S.totals.errors + " errors · " + S.totals.denied + " refused";
+
+  // per-flow current rate
+  const now = performance.now(), seen = new Set();
+  for (const f of S.active) {
+    seen.add(f.id);
+    const p = prev.get(f.id);
+    if (p && now > p.t) rate.set(f.id, mbps(f.bytes - p.bytes, now - p.t));
+    prev.set(f.id, { bytes: f.bytes, t: now });
+  }
+  for (const id of [...prev.keys()]) if (!seen.has(id)) { prev.delete(id); rate.delete(id); }
+
+  renderActive();
+  renderRecent();
+  renderChecks();
+  drawChart();
+}
+
+function statusBadge(r) {
+  const s = r.status;
+  const cls = s >= 500 || (!benign(r.err) && s < 400) ? "bad" : s >= 400 ? "warn" : s ? "ok" : "";
+  return `<span class="badge ${cls}">${s || "…"}</span>`;
+}
+function waitBar(f) {
+  const p = Math.round(f.waitProvider * 100), c = Math.round(f.waitPlayer * 100);
+  return `<div class="wait" title="provider ${p}% · player ${c}%"><i class="p" style="width:${p}%"></i><i class="c" style="width:${c}%"></i></div>` +
+    `<div class="waitlbl">provider ${p}% · player ${c}%</div>`;
+}
+function client(f) { return `${esc(f.ip)}${f.how ? `<span class="how">${esc(howText[f.how] ? f.how : "")}</span>` : ""}`; }
+
+function renderActive() {
+  const rows = S.active;
+  $("ac-sub").textContent = rows.length ? "" : "";
+  $("active").innerHTML = rows.length ? rows.map((f) => `<tr>
+      <td>${client(f)}</td><td><span class="badge k">${esc(f.kind)}</span></td>
+      <td class="req" title="${esc(f.path)}">${esc(f.path)}${f.via ? ` <span class="how">via ${esc(f.via)}</span>` : ""}</td>
+      <td class="num">${fmtDur(f.ms)}</td>
+      <td class="num">${rate.has(f.id) ? fmtM(rate.get(f.id)) + " Mbps" : "…"}</td>
+      <td class="num">${fmtM(mbps(f.bytes, f.ms))} Mbps</td>
+      <td class="num">${fmtBytes(f.bytes)}</td><td>${waitBar(f)}</td></tr>`).join("")
+    : `<tr><td colspan="8" class="empty">Nothing is playing through the proxy right now.</td></tr>`;
+}
+
+function renderRecent() {
+  const all = S.recent;
+  const probs = all.filter(isProblem).length;
+  $("prob-n").textContent = probs ? "(" + probs + ")" : "";
+  const rows = all.filter((r) => filter === "all" || (filter === "problems" && isProblem(r)) ||
+    (filter === "streams" && streamKinds.has(r.kind)) || (filter === "tests" && testKinds.has(r.kind)));
+  $("recent").innerHTML = rows.length ? rows.map((r) => {
+    const notes = [];
+    if (r.err) notes.push(`<span class="${benign(r.err) ? "" : "err"}">${esc(r.err)}</span>`);
+    if (r.via) notes.push("via " + esc(r.via));
+    if (r.ttfbMs > 1500) notes.push(`provider took ${fmtDur(r.ttfbMs)} to answer`);
+    if (r.bytes > 4 << 20 && r.waitPlayer > 0.6) notes.push("limited by the player's connection");
+    else if (r.bytes > 4 << 20 && r.waitProvider > 0.6 && r.kind !== "live" && r.kind !== "segment") notes.push("limited by the provider");
+    return `<tr><td>${new Date(r.start).toLocaleTimeString()}</td><td>${client(r)}</td>
+      <td><span class="badge">${esc(r.kind)}</span></td>
+      <td class="req" title="${esc(r.method + " " + r.path)}">${esc(r.path)}</td>
+      <td>${statusBadge(r)}</td><td class="num">${r.bytes ? fmtBytes(r.bytes) : r.bytesIn ? fmtBytes(r.bytesIn) + " in" : "—"}</td>
+      <td class="num">${fmtDur(r.ms)}</td>
+      <td class="num">${r.bytes > 256 << 10 ? fmtM(mbps(r.bytes, r.ms)) + " Mbps" : r.bytesIn > 256 << 10 ? fmtM(mbps(r.bytesIn, r.ms)) + " Mbps" : "—"}</td>
+      <td class="note" title="${esc(notes.join(" · ").replace(/<[^>]+>/g, ""))}">${notes.join(" · ")}</td></tr>`;
+  }).join("") : `<tr><td colspan="9" class="empty">${filter === "problems" ? "No problems in the recent requests." : "No requests yet."}</td></tr>`;
+}
+
+document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
+  filter = b.dataset.f;
+  document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  if (S) renderRecent();
+}));
+
+// ---------- checks ----------
+const isIP = (h) => /^\d+\.\d+\.\d+\.\d+$/.test(h);
+const privateIP = (h) => /^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(h);
+
+function renderChecks() {
+  const items = [];
+  const add = (lvl, t, s) => items.push({ lvl, t, s });
+  const host = location.hostname, port = location.port || "80";
+
+  add("ok", "Proxy is running", `v${esc(S.version)}, up ${fmtDur(S.uptime * 1000)}. You reached it from ${esc(S.you.ip)}, allowed by ${howText[S.you.how] || S.you.how}.`);
+
+  if (S.you.tailscale || host.endsWith(".ts.net") || /^100\./.test(host))
+    add("warn", "You're on Tailscale", "Streams that go through Tailscale use the slow UDP tunnel. Players should use the home's public address with Tailscale turned off.");
+  else if (S.you.private)
+    add("info", "You're on the home network", "Speed results here measure the home Wi-Fi/LAN, not the connection from India.");
+  else
+    add("ok", "Direct connection", "This device reaches the proxy over plain TCP, like the players do.");
+
+  if (prov) {
+    const p = prov.panel, d = prov.download;
+    if (p.err) add("bad", "Provider unreachable", `${esc(p.err)}. Check the mini PC's internet connection.`);
+    else if (p.status === 456 || p.status === 403) add("bad", "Provider is blocking the home IP", `HTTP ${p.status}. The provider blocks some regions and VPN/datacentre addresses.`);
+    else add("ok", "Provider reachable", `HTTP ${p.status}; DNS ${p.dnsMs} ms, connect ${p.connectMs} ms, first byte ${p.ttfbMs} ms.`);
+    if (d.err && !d.bytes) add(d.source ? "bad" : "info", "Provider download", esc(d.err));
+    if (prov.publicIP) {
+      const url = `http://${prov.publicIP}:${port}`;
+      if (isIP(host) && !privateIP(host) && host !== prov.publicIP)
+        add("bad", "Home IP has changed", `It is now ${esc(prov.publicIP)}. Update the server URL in every player to <code>${esc(url)}</code>.`);
+      else add("ok", "Home public IP", `${esc(prov.publicIP)}. Players use <code>${esc(url)}</code>.`);
+    }
+  } else add("info", "Provider not tested yet", "Run the speed test to check the provider and the home's public IP.");
+
+  const tenMin = S.now - 10 * 60 * 1000;
+  const recent = S.recent.filter((r) => r.start >= tenMin);
+  const errs = recent.filter((r) => r.status >= 500 || (!benign(r.err) && r.status < 400));
+  const auth = recent.filter((r) => r.status === 401);
+  if (errs.length) add("warn", `${errs.length} failed request${errs.length > 1 ? "s" : ""} in 10 minutes`, "Open the Problems filter below for details.");
+  else add("ok", "No failed requests in 10 minutes", "");
+  if (S.logins) {
+    if (auth.length) add("warn", `${auth.length} refused login${auth.length > 1 ? "s" : ""} in 10 minutes`, "A player with the wrong username or password, or someone guessing. Ten in ten minutes locks that address out for an hour.");
+    else add("ok", "Login access on", `${S.logins} allowed IPTV line${S.logins > 1 ? "s" : ""}; no refused logins recently.`);
+  }
+  for (const b of S.bans)
+    items.push({ lvl: "bad", t: `${esc(b.ip)} is locked out`, s: `Too many wrong logins; until ${new Date(b.until).toLocaleTimeString()}. <button class="small" data-unban="${esc(b.ip)}">Unlock now</button>` });
+
+  const icon = { ok: "✓", warn: "!", bad: "×", info: "i" };
+  $("checks").innerHTML = items.map((i) => `<li><span class="ic ${i.lvl}">${icon[i.lvl]}</span><div><div class="t">${i.t}</div>${i.s ? `<div class="s">${i.s}</div>` : ""}</div></li>`).join("");
+}
+
+$("checks").addEventListener("click", async (e) => {
+  const ip = e.target.dataset && e.target.dataset.unban;
+  if (!ip) return;
+  e.target.disabled = true;
+  await api("unban?ip=" + encodeURIComponent(ip), { method: "POST" });
+  poll();
+});
+
+// ---------- chart ----------
+function drawChart() {
+  const c = $("chart"), dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== w * dpr || c.height !== h * dpr) { c.width = w * dpr; c.height = h * dpr; }
+  const g = c.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const css = getComputedStyle(document.documentElement);
+  const col = (v) => css.getPropertyValue(v).trim();
+  const pts = S.series, n = pts.length;
+  const outM = pts.map((p) => p.out * 8 / 1e6), inM = pts.map((p) => p.in * 8 / 1e6);
+  const peak = Math.max(1, ...outM, ...inM);
+  const raw = peak / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw);
+  const top = Math.ceil(peak / step) * step;
+  const L = 46, R = 8, T = 6, B = 20, pw = w - L - R, ph = h - T - B;
+  const x = (i) => L + (i / (n - 1)) * pw, y = (v) => T + ph - (v / top) * ph;
+
+  g.font = "11px system-ui, sans-serif";
+  g.fillStyle = col("--muted"); g.strokeStyle = col("--line"); g.lineWidth = 1;
+  g.textAlign = "right"; g.textBaseline = "middle";
+  for (let v = 0; v <= top + 1e-9; v += step) {
+    const yy = Math.round(y(v)) + 0.5;
+    g.beginPath(); g.moveTo(L, yy); g.lineTo(w - R, yy); g.stroke();
+    g.fillText(String(+v.toPrecision(6)), L - 6, yy);
+  }
+  g.textAlign = "center"; g.textBaseline = "top";
+  for (let m = 5; m >= 0; m--) g.fillText(m ? `-${m} min` : "now", x(n - 1 - m * 60 < 0 ? 0 : n - 1 - m * 60), h - B + 5);
+
+  const line = (arr, stroke, fill) => {
+    g.beginPath();
+    arr.forEach((v, i) => (i ? g.lineTo(x(i), y(v)) : g.moveTo(x(i), y(v))));
+    if (fill) {
+      g.lineTo(x(n - 1), y(0)); g.lineTo(x(0), y(0)); g.closePath();
+      g.fillStyle = fill; g.fill();
+      g.beginPath(); arr.forEach((v, i) => (i ? g.lineTo(x(i), y(v)) : g.moveTo(x(i), y(v))));
+    }
+    g.strokeStyle = stroke; g.lineWidth = 2; g.lineJoin = "round"; g.stroke();
+  };
+  line(outM, col("--accent"), col("--accent-soft"));
+  line(inM, col("--prov"), null);
+}
+window.addEventListener("resize", () => S && drawChart());
+
+// ---------- speed test ----------
+function setGauge(v, phase, frac) {
+  $("gauge").textContent = v == null ? "—" : typeof v === "string" ? v : fmtM(v);
+  if (phase != null) $("phase").textContent = phase;
+  $("prog").style.width = Math.round((frac || 0) * 100) + "%";
+}
+function setUnit(u) { $("gauge-unit").textContent = u; }
+
+async function runPing(count = 12) {
+  setUnit("ms");
+  const t = [];
+  for (let i = 0; i < count; i++) {
+    const s = performance.now();
+    await api("ping");
+    t.push(performance.now() - s);
+    setGauge(Math.round(t[t.length - 1]) + "", "Latency " + (i + 1) + "/" + count, (i + 1) / count);
+  }
+  t.shift(); // first may include a new connection
+  const sorted = [...t].sort((a, b) => a - b);
+  const med = sorted[Math.floor(sorted.length / 2)];
+  let jit = 0; for (let i = 1; i < t.length; i++) jit += Math.abs(t[i] - t[i - 1]);
+  jit /= t.length - 1;
+  res.ping = { med, min: sorted[0], jit };
+  $("r-ping").innerHTML = Math.round(med) + "<small>ms</small>";
+  $("r-ping-d").textContent = `min ${Math.round(sorted[0])} ms · jitter ${Math.round(jit)} ms`;
+}
+
+// Download for `secs` over `conns` parallel connections. The first 2 s (TCP
+// ramp-up) are left out of the result.
+async function runDownload(conns, secs, label) {
+  setUnit("Mbps");
+  const ctrl = new AbortController();
+  let bytes = 0, failed = null;
+  const t0 = performance.now();
+  const worker = async () => {
+    while (!ctrl.signal.aborted) {
+      try {
+        const r = await fetch("api/down?mb=1000", { cache: "no-store", headers: H, signal: ctrl.signal });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const rd = r.body.getReader();
+        for (;;) { const { done, value } = await rd.read(); if (done) break; bytes += value.length; }
+      } catch (e) { if (!ctrl.signal.aborted) { failed = e; ctrl.abort(); } }
+    }
+  };
+  const samples = [];
+  const tick = setInterval(() => {
+    const t = performance.now() - t0;
+    samples.push({ t, bytes });
+    const back = samples.filter((s) => s.t >= t - 1000)[0] || samples[0];
+    setGauge(mbps(bytes - back.bytes, t - back.t), label, Math.min(1, t / (secs * 1000)));
+  }, 200);
+  setTimeout(() => ctrl.abort(), secs * 1000);
+  await Promise.allSettled(Array.from({ length: conns }, worker));
+  clearInterval(tick);
+  if (failed) throw failed;
+  const t = performance.now() - t0;
+  const from = samples.find((s) => s.t >= 2000);
+  return from && t - from.t > 1000 ? mbps(bytes - from.bytes, t - from.t) : mbps(bytes, t);
+}
+
+function runUpload(secs) {
+  setUnit("Mbps");
+  const chunk = 8 << 20, buf = new Uint8Array(chunk);
+  for (let o = 0; o < chunk; o += 65536) crypto.getRandomValues(buf.subarray(o, o + 65536));
+  const piece = new Blob([buf]);
+  let parts = 1; // grows on fast links so a test is a handful of requests, not hundreds
+  return new Promise((resolve, reject) => {
+    const t0 = performance.now();
+    let done = 0, cur = 0, xhr = null, over = false;
+    const finish = () => { over = true; if (xhr) xhr.abort(); clearInterval(tick); resolve(mbps(done + cur, performance.now() - t0)); };
+    const tick = setInterval(() => {
+      const t = performance.now() - t0;
+      setGauge(mbps(done + cur, t), "Upload", Math.min(1, t / (secs * 1000)));
+    }, 200);
+    const next = () => {
+      if (over) return;
+      const blob = new Blob(Array(parts).fill(piece)), size = blob.size, sent = performance.now();
+      xhr = new XMLHttpRequest();
+      xhr.open("POST", "api/up");
+      xhr.setRequestHeader("X-Requested-With", "ui");
+      xhr.upload.onprogress = (e) => { cur = e.loaded; };
+      xhr.onload = () => { if (xhr.status !== 200) { clearInterval(tick); over = true; reject(new Error("HTTP " + xhr.status)); return; } done += size; cur = 0;
+        if (performance.now() - sent < 1000 && parts < 32) parts *= 2;
+        next(); };
+      xhr.onerror = () => { if (!over) { clearInterval(tick); over = true; reject(new Error("upload failed")); } };
+      xhr.send(blob);
+    };
+    next();
+    setTimeout(finish, secs * 1000);
+  });
+}
+
+async function runProvider() {
+  setUnit("Mbps");
+  setGauge("…", "Provider test (runs on the mini PC, about 10 s)", 0);
+  const t0 = performance.now();
+  const tick = setInterval(() => setGauge("…", null, Math.min(0.95, (performance.now() - t0) / 11000)), 200);
+  try {
+    const r = await api("provider", { method: "POST" });
+    if (!r.ok) throw new Error((await r.text()).trim() || "HTTP " + r.status);
+    prov = await r.json();
+  } finally { clearInterval(tick); }
+  const d = prov.download;
+  if (d.bytes) {
+    res.prov = d.mbps;
+    $("r-prov").innerHTML = fmtMbps(d.mbps);
+    $("r-prov-d").textContent = `${fmtBytes(d.bytes)} from ${d.host} · first byte ${fmtDur(d.ttfbMs)}`;
+  } else {
+    res.prov = null;
+    $("r-prov").textContent = prov.panel.err ? "Failed" : "—";
+    $("r-prov-d").textContent = d.err || "";
+  }
+  if (S) renderChecks();
+}
+
+function verdict() {
+  const v = $("verdict"), notes = [];
+  const one = res.dl1, many = res.dl4, pv = res.prov;
+  const cap = [one, pv].filter((x) => x != null);
+  if (!cap.length) { v.style.display = "none"; return; }
+  const c = Math.min(...cap);
+  const grade = c >= 25 ? "4K should play smoothly." : c >= 12 ? "Full HD should play smoothly; 4K may buffer." :
+    c >= 6 ? "HD should play; Full HD may buffer at busy times." : c >= 3 ? "Only SD will play smoothly." : "Too slow for smooth video.";
+  if (one != null && pv != null)
+    notes.push(pv < one * 0.8 ? `The slower leg is provider → mini PC (${fmtM(pv)} Mbps). The home internet or the provider is the limit.`
+      : `The slower leg is this device → mini PC (${fmtM(one)} Mbps). This device's internet is the limit.`);
+  if (one != null && many != null && many > one * 1.6)
+    notes.push(`The line carries ${fmtM(many)} Mbps over 4 connections but ${fmtM(one)} Mbps over one. A video stream uses one connection, so distance or packet loss limits it, not the line's speed.`);
+  if (res.ping && res.ping.med > 250) notes.push(`High latency (${Math.round(res.ping.med)} ms) makes each connection slower to speed up.`);
+  if (res.ping && res.ping.jit > 60) notes.push(`Latency varies a lot (jitter ${Math.round(res.ping.jit)} ms): the network may be congested or dropping packets.`);
+  if (S && (S.you.tailscale)) notes.push("You are testing through Tailscale. Test again with Tailscale off to measure what the players get.");
+  v.innerHTML = `<b>About ${fmtM(c)} Mbps for one stream. ${grade}</b>${notes.length ? "<ul>" + notes.map((n) => `<li>${n}</li>`).join("") + "</ul>" : ""}`;
+  v.style.display = "block";
+}
+
+async function run(which) {
+  if (testing) return;
+  testing = true;
+  document.querySelectorAll(".btns button").forEach((b) => (b.disabled = true));
+  try {
+    if (which !== "prov") {
+      await runPing();
+      res.dl1 = await runDownload(1, 10, "Download · 1 connection");
+      $("r-dl1").innerHTML = fmtMbps(res.dl1);
+      res.dl4 = await runDownload(4, 8, "Download · 4 connections");
+      $("r-dl4").innerHTML = fmtMbps(res.dl4);
+      res.up = await runUpload(8);
+      $("r-up").innerHTML = fmtMbps(res.up);
+    }
+    if (which !== "link") await runProvider();
+    setUnit("Mbps");
+    const main = res.dl1 != null && which !== "prov" ? res.dl1 : res.prov;
+    setGauge(main ?? null, main != null ? "Done · " + (main === res.dl1 ? "1-connection download" : "provider → mini PC") : "Done", 1);
+  } catch (e) {
+    setUnit("");
+    setGauge("Error", "Test failed: " + e.message, 0);
+  } finally {
+    verdict();
+    testing = false;
+    document.querySelectorAll(".btns button").forEach((b) => (b.disabled = false));
+  }
+}
+$("run-all").onclick = () => run("all");
+$("run-link").onclick = () => run("link");
+$("run-prov").onclick = () => run("prov");
+
+poll();
+setInterval(poll, 1000);
+document.addEventListener("visibilitychange", poll);
+</script>
+</body>
+</html>

@@ -250,10 +250,25 @@ struct ActiveDownloadItem: Identifiable, Equatable, Codable {
     }
 
     /// The real URL for a (possibly redacted) item, using the line that is signed in right now.
+    ///
+    /// The line's server address can change after the item was queued (e.g. the household moved the line to the
+    /// home proxy, or the proxy's IP changed). The stream path (/movie|series/USER/PASS/ID.EXT) stays the same,
+    /// so it is moved onto the current server. Only the current line's own login is ever put in the URL, and it
+    /// only goes to the current line's server.
     func resolvedSourceURL(using credentials: XtreamCredentials?) -> URL? {
-        guard sourceURLString.contains(Self.passwordPlaceholder) else { return URL(string: sourceURLString) }
-        guard let credentials, sourceURLString.hasPrefix(credentials.normalizedBaseURL + "/") else { return nil }
-        return URL(string: sourceURLString
+        let user = credentials.map { "/\($0.encodedUsername)/\($0.encodedPassword)/" }
+        guard sourceURLString.contains(Self.passwordPlaceholder) || (user.map { sourceURLString.contains($0) } ?? false) else {
+            return URL(string: sourceURLString)
+        }
+        guard let credentials else { return nil }
+        var path = sourceURLString
+        if !path.hasPrefix(credentials.normalizedBaseURL + "/") {
+            let range = NSRange(path.startIndex..., in: path)
+            guard let match = Self.credentialSegments.firstMatch(in: path, range: range),
+                  let start = Range(match.range, in: path)?.lowerBound else { return nil }
+            path = credentials.normalizedBaseURL + path[start...]
+        }
+        return URL(string: path
             .replacingOccurrences(of: Self.usernamePlaceholder, with: credentials.encodedUsername)
             .replacingOccurrences(of: Self.passwordPlaceholder, with: credentials.encodedPassword))
     }

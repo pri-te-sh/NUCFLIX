@@ -1,0 +1,7 @@
+# Built by build.sh
+webui/*
+!webui/README.txt
+dist/*.exe
+# Personal deployment details: keep out of the public repo.
+dist/upstream.txt
+*.private.md
