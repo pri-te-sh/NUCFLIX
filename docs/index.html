@@ -219,6 +219,11 @@
   .platform-dl { margin-top: 26px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
   .platform-dl span { font-size: 13px; color: var(--text-3); }
   .platform-dl span a { color: var(--text-2); text-decoration: underline; }
+  .tv-install { margin: 18px 0 0; padding-left: 20px; display: grid; gap: 8px; color: var(--text-2); font-size: 14px; }
+  .tv-install b { color: var(--text); font-weight: 600; }
+  .tv-install .code-chip { display: block; width: fit-content; max-width: 100%; margin: 6px 0; letter-spacing: 0; font-size: 13px; white-space: nowrap; overflow-x: auto; }
+  .tv-help { margin: 12px 0 0; font-size: 13px; }
+  .tv-help a { color: var(--text-2); text-decoration: underline; }
   .checks { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 12px; }
   .checks li { display: grid; grid-template-columns: 20px 1fr; gap: 12px; color: var(--text-2); font-size: 15px; }
   .checks li::before {
@@ -426,9 +431,13 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
               Download for Android
             </a>
-            <a class="text-link" href="#start">iPhone &amp; Fire TV setup →</a>
+            <a class="btn btn-ghost" href="#firetv">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+              Get it on Fire TV
+            </a>
+            <a class="text-link" href="#start">iPhone setup →</a>
           </div>
-          <p class="latest">New: <a href="https://github.com/pri-te-sh/NUCFLIX/releases">X-Ray, and signing in with another phone</a></p>
+          <p class="latest">New: <a href="https://github.com/pri-te-sh/NUCFLIX/releases">the Fire TV app as a download, X-Ray, and signing in with another phone</a></p>
         </div>
       </div>
 
@@ -437,7 +446,7 @@
         <div class="phone" aria-hidden="true"><img src="images/ios-whos-watching.png" alt="" width="540" height="985"></div>
       </figure>
       <ul class="platforms" aria-label="Platforms">
-        <li><b>Fire TV</b>Remote-first, sideloaded APK</li>
+        <li><b>Fire TV</b>Fire OS 7 or later, one APK download</li>
         <li><b>iPhone</b>iOS 17 or later, built in Xcode</li>
         <li><b>Android</b>Android 8 or later, one APK download</li>
       </ul>
@@ -497,7 +506,7 @@
           </div>
         </article>
 
-        <article class="card platform reveal">
+        <article class="card platform reveal" id="firetv">
           <div class="platform-head">
             <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
             <div><h3>Fire TV</h3><p>Media3 ExoPlayer · WebView UI · FFmpeg</p></div>
@@ -510,6 +519,16 @@
             <li><span><b>X-Ray:</b> who's in the scene, who they play, trivia and the full cast</span></li>
             <li><span><b>Search from your phone</b> with the built-in phone helper</span></li>
           </ul>
+          <div class="platform-dl">
+            <a class="btn btn-primary" href="https://github.com/pri-te-sh/NUCFLIX/releases/latest/download/NucFlix-FireTV.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg> Download the APK</a>
+            <span>Fire OS 7 or later · <a href="https://github.com/pri-te-sh/NUCFLIX/releases">all versions</a></span>
+          </div>
+          <ol class="tv-install">
+            <li>Install <b>Downloader</b> from the Fire TV app store, and allow it under <b>Settings → My Fire TV → Developer options → Install unknown apps</b>.</li>
+            <li>Open Downloader, type <span class="code-chip">pri-te-sh.github.io/NUCFLIX/tv</span> and choose <b>Go</b>, then <b>Install</b>.</li>
+            <li>Pair the TV from your phone: <b>Pair a TV</b> in the iPhone or Android app, or scan the QR code on the TV.</li>
+          </ol>
+          <p class="tv-help"><a href="https://github.com/pri-te-sh/NUCFLIX#4-fire-tv-app">Step-by-step help, and installing with adb</a></p>
         </article>
       </div>
     </div>
@@ -523,9 +542,9 @@
         <h2>Profiles are people. Your TV joins in seconds.</h2>
         <p class="lede">Everyone in the house gets their own My List, Continue Watching and recommendations. Your IPTV line is stored once, in the account, and shared by the whole household.</p>
         <div class="steps">
-          <div class="step"><div><h3>Sign in on your iPhone</h3><p>Add your IPTV line and the people who watch with you, including kids profiles.</p></div></div>
+          <div class="step"><div><h3>Sign in on your phone</h3><p>On iPhone or Android, add your IPTV line and the people who watch with you, including kids profiles.</p></div></div>
           <div class="step"><div><h3>Open NUCFLIX on the TV</h3><p>It shows a short-lived pairing code such as <span class="code-chip">PXG7 U9GB</span>.</p></div></div>
-          <div class="step"><div><h3>Type the code on your phone</h3><p>The TV joins your household and asks <em>Who's watching?</em> Start on the phone, finish on the TV.</p></div></div>
+          <div class="step"><div><h3>Type the code on your phone</h3><p>Or scan the QR code next to it. The TV joins your household and asks <em>Who's watching?</em> Start on the phone, finish on the TV.</p></div></div>
         </div>
       </div>
       <img class="shot reveal" src="images/tv-pairing.png" alt="The Fire TV pairing screen showing an 8-character code" width="1280" height="720" loading="lazy">
@@ -826,6 +845,7 @@
         <p>Made for the couch. Released under the MIT license.</p>
         <div class="hero-cta">
           <a class="btn btn-primary" href="https://github.com/pri-te-sh/NUCFLIX/releases/latest/download/NucFlix-Android.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg> Download for Android</a>
+          <a class="btn btn-ghost" href="#firetv">Get it on Fire TV</a>
           <a class="btn btn-ghost" href="https://github.com/pri-te-sh/NUCFLIX">Explore the repository</a>
           <a class="btn btn-ghost" href="https://github.com/pri-te-sh/NUCFLIX#readme">Read the docs</a>
         </div>
@@ -841,6 +861,7 @@
       <nav class="links" aria-label="Footer">
         <a href="https://github.com/pri-te-sh/NUCFLIX">GitHub</a>
         <a href="https://github.com/pri-te-sh/NUCFLIX/releases/latest/download/NucFlix-Android.apk">Android app</a>
+        <a href="tv/">Fire TV app</a>
         <a href="https://github.com/pri-te-sh/NUCFLIX/blob/main/LICENSE">License</a>
         <a href="#privacy">Privacy</a>
       </nav>

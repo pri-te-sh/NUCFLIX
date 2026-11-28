@@ -18,7 +18,7 @@
 ![TMDB](https://img.shields.io/badge/TMDB-X--Ray%20cast-01B4E4?style=for-the-badge&logo=themoviedatabase&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-E50914?style=for-the-badge)](LICENSE)
 
-**[🌐 Project website](https://pri-te-sh.github.io/NUCFLIX/)** · **[⬇️ Download for Android](https://github.com/pri-te-sh/NUCFLIX/releases/latest/download/NucFlix-Android.apk)**
+**[🌐 Project website](https://pri-te-sh.github.io/NUCFLIX/)** · **[⬇️ Download for Android](https://github.com/pri-te-sh/NUCFLIX/releases/latest/download/NucFlix-Android.apk)** · **[📺 Get it on Fire TV](#4-fire-tv-app)**
 
 [Features](#-features) · [Smart features](#-smart-features) · [Screenshots](#-screenshots) · [How it works](#-how-it-works) · [Getting started](#-getting-started) · [Project layout](#-project-layout) · [Privacy](#-privacy--security) · [License](#-license)
 
@@ -67,6 +67,7 @@ You bring the IPTV subscription; NucFlix doesn't provide or host any content.
 - Plays **DTS and Dolby TrueHD** audio (which Fire TVs can't decode) with a built-in FFmpeg decoder
 - **X-Ray**: who's in the current scene (photo, actor, character), trivia, the full cast, and each actor's bio and other titles (see [Smart features](#-smart-features))
 - Search from your phone with the built-in **phone helper**
+- **Install with the Downloader app:** type `pri-te-sh.github.io/NUCFLIX/tv` (Fire OS 7 or later), see [Fire TV app](#4-fire-tv-app)
 
 </td>
 </tr>
@@ -90,7 +91,7 @@ You bring the IPTV subscription; NucFlix doesn't provide or host any content.
 - **Profiles are people.** You, your partner, the kids: each person has their own My List, Continue Watching and recommendations.
 - **Kids profiles** only show categories the AI tagged as kid-friendly, and never adult ones.
 - **IPTV lines are shared** by the whole household and stored in the account. Your provider login is never saved on a device.
-- **Pair a TV in seconds.** The TV shows an 8-character code; type it into the iPhone app.
+- **Pair a TV in seconds.** The TV shows an 8-character code and a QR code; type the code into the iPhone or Android app, or scan the QR code with the phone.
 - **Pick up where you left off.** Watch on the phone, finish on the TV. Finished episodes are marked watched and Continue Watching moves on to the next one.
 
 </td>
@@ -160,9 +161,9 @@ flowchart LR
     B -- streams --> P
 ```
 
-1. **Sign in on the iPhone.** Add your IPTV line and the people in your household.
+1. **Sign in on your phone** (iPhone or Android). Add your IPTV line and the people in your household.
 2. **Open NucFlix on the TV.** It signs in anonymously and shows a pairing code.
-3. **Enter the code on the iPhone** (Settings → Pair a TV). The TV joins your household and shows **Who's watching?**
+3. **Enter the code on the phone** (Pair a TV: in Settings on iPhone, in Account on Android), or scan the TV's QR code. The TV joins your household and shows **Who's watching?**
 4. **Watch.** Each app holds the IPTV login in memory only while it plays. Favorites and playback positions sync live through Firestore.
 5. **Smart features run in the background.** The apps call the household's Cloud Functions, which check that the caller is the account owner or a paired TV, count the call against a daily limit, then ask Ollama. Nothing in the player ever waits on the AI.
 
@@ -321,7 +322,16 @@ open NucFlix.xcodeproj
 
 ### 4. Fire TV app
 
-No Gradle needed. The build script calls the Android SDK tools directly.
+**Install** (any Fire TV on Fire OS 7 or later; Fire TVs on Vega OS can't install Android apps):
+
+1. On the Fire TV, search for **Downloader** (by AFTVnews) and install it. It's free.
+2. Let Downloader install apps: **Settings → My Fire TV → Developer options → Install unknown apps → Downloader → On** (on older Fire TVs: **Apps from Unknown Sources → On**). No Developer options? Go to **Settings → My Fire TV → About** and click your Fire TV's name 7 times.
+3. Open Downloader, type **`pri-te-sh.github.io/NUCFLIX/tv`** (NUCFLIX in capitals) and choose **Go**. When the download finishes, choose **Install**, then **Open**. Downloader then offers to delete the file; you don't need it any more.
+4. The TV shows a pairing code and a QR code. On your phone, open NucFlix (iPhone or Android), choose **Pair a TV** (in Settings on iPhone, in Account on Android) and type the code, or scan the QR code with the phone's camera.
+
+With a computer instead: turn on **ADB debugging** in Developer options, download **[NucFlix-FireTV.apk](https://github.com/pri-te-sh/NUCFLIX/releases/latest/download/NucFlix-FireTV.apk)**, then run `adb connect <tv-ip>:5555` and `adb install NucFlix-FireTV.apk`. Every version is on the [Releases page](https://github.com/pri-te-sh/NUCFLIX/releases), and a newer APK installs over the old one, keeping the TV paired.
+
+**Build from source.** No Gradle needed. The build script calls the Android SDK tools directly.
 
 ```bash
 cd NucFlixFireTV
@@ -339,6 +349,7 @@ cd NucFlixFireTV
 - The first build downloads the Media3 ExoPlayer jars and R8 (`fetch-libs.sh`).
 - The first build also creates a signing key. **Back up `keystore.jks` and `local.properties` together.** A build signed with a different key can't update the installed app; it has to be uninstalled first, which unpairs the TV.
 - To point the Fire TV app at your own Firebase project, put that project's web app config in `NucFlixFireTV/web/firebase-config.js`.
+- Release APKs are plain `./build.sh` builds (never `--debug`). Each GitHub release carries both `NucFlix-FireTV.apk` and `NucFlix-Android.apk`, so the `releases/latest/download/…` links for both apps keep working.
 
 ### 5. Android phone app
 
@@ -393,7 +404,7 @@ cd firebase && npx firebase emulators:start --only auth,firestore,functions
 ├── firebase/                 Firestore rules, emulator tests, deploy scripts
 │   └── functions/            AI Cloud Functions (Ollama Clef + Gemma 4), X-Ray (TMDB + face matching) and their mocks
 ├── scripts/fetch-vlckit.sh   downloads the iOS player engine
-└── docs/images/              README artwork
+└── docs/                     the website (GitHub Pages); docs/tv/ is the Downloader short link, docs/images/ the artwork
 ```
 
 ## 🔒 Privacy & security

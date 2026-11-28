@@ -1453,8 +1453,8 @@
           <div class="pair-methods">
             <div class="pair-method">
               <ol class="pair-steps">
-                <li>Open <b>NucFlix</b> on your iPhone</li>
-                <li>Go to <b>Settings → Pair a TV</b></li>
+                <li>Open <b>NucFlix</b> on your iPhone or Android phone</li>
+                <li>Go to <b>Pair a TV</b> (Settings on iPhone, Account on Android)</li>
                 <li>Enter this code</li>
               </ol>
               <div class="pair-code">${code}</div>
@@ -1463,7 +1463,7 @@
             <div class="pair-or">or</div>
             <div class="pair-method qr">
               ${qrSVG(`nucflix://pair?code=${this.code}`, 300)}
-              <div class="pair-qr-note">Scan with your <b>iPhone camera</b></div>
+              <div class="pair-qr-note">Scan with your <b>phone’s camera</b></div>
             </div>` : ''}
           </div>
           <div class="pair-expiry" id="pair-expiry">${this.error ? '' : this.expiryText()}</div>
@@ -1471,7 +1471,7 @@
           <div class="pair-actions">
             <div class="action-btn white focusable" data-fk="pair-new" ${act(() => this.start())}>New Code</div>
           </div>
-          <p class="pair-note">Profiles, IPTV lines, My List and Continue Watching come from your account and stay in sync with your iPhone.</p>
+          <p class="pair-note">Profiles, IPTV lines, My List and Continue Watching come from your account and stay in sync with your phone.</p>
         </div>`);
     },
 
@@ -1542,7 +1542,7 @@
     render() {
       const profiles = S.cloud.profiles;
       const tiles = profileTiles('who', p => openProfile(p), true);
-      const notice = !S.cloud.lines.length ? 'Add an IPTV line in the NucFlix iPhone app (Settings → IPTV Lines) to start watching.' : '';
+      const notice = !S.cloud.lines.length ? 'Add an IPTV line in the NucFlix phone app (IPTV Lines) to start watching.' : '';
       mount($('#who-screen'), `
         <div class="who-page">
           ${wordmark('who-word')}
@@ -1551,7 +1551,7 @@
           ${notice ? `<p class="who-notice">${esc(notice)}</p>` : ''}
           <div class="who-footer">
             <span>${Cloud.ownerName ? `Paired with ${esc(Cloud.ownerName)}’s account` : 'Paired with your NucFlix account'}</span>
-            <div class="tv-btn small focusable" data-fk="who-unpair" ${act(() => confirmModal({ title: 'Unpair this TV?', message: 'It will need a new code from your iPhone to watch again.', okLabel: 'Unpair', danger: true, onOk: () => unpairTV() }))}>Unpair</div>
+            <div class="tv-btn small focusable" data-fk="who-unpair" ${act(() => confirmModal({ title: 'Unpair this TV?', message: 'It will need a new code from your phone to watch again.', okLabel: 'Unpair', danger: true, onOk: () => unpairTV() }))}>Unpair</div>
           </div>
         </div>`);
     },
@@ -1665,7 +1665,7 @@
     if (!isLocked(p)) { go(); return; }
     pinPad({
       title: `Enter ${p.name}’s PIN`,
-      subtitle: 'Forgot it? Remove the lock in the NucFlix iPhone app.',
+      subtitle: 'Forgot it? Remove the lock in the NucFlix phone app.',
       onPin: async pin => {
         if (!(await pinMatches(p, pin))) return false;
         Modal.close();
@@ -1827,7 +1827,7 @@
   }
 
   async function activateProfile(profile) {
-    if (!S.cloud.lines.length) { toast('Add an IPTV line in the NucFlix iPhone app first'); return; }
+    if (!S.cloud.lines.length) { toast('Add an IPTV line in the NucFlix phone app first'); return; }
     const line = S.cloud.lines.find(l => l.id === Cloud.lastLineId) || S.cloud.lines[0];
     const kidsChanged = isKids() !== !!profile.kids;
     S.cloud.profile = profile;
@@ -1975,7 +1975,7 @@
     if (!S.cloud.profile || !lines.length) return;
     listModal({
       title: 'IPTV Line',
-      subtitle: 'Lines are managed in the NucFlix iPhone app',
+      subtitle: 'Lines are managed in the NucFlix phone app',
       rows: lines.map(l => ({
         label: l.name,
         value: l.username,
@@ -3097,9 +3097,9 @@
               ${setting('set-refresh', 'Refresh Catalog', '', 'Reload channels, movies & shows from your provider', () => this.refresh())}
               ${setting('set-history', 'Clear Watch History', `${S.history.length} items`, 'Clears this profile’s Continue Watching on every device', () => confirmModal({ title: 'Clear watch history?', okLabel: 'Clear', danger: true, onOk: () => { clearCloudHistory(); markDirty(); this.rerender(); toast('Watch history cleared'); } }))}
               <div class="settings-title">NucFlix Account</div>
-              ${setting('set-profile', 'Profile', S.cloud.profile ? S.cloud.profile.name : '—', 'Switch or add profiles (rename and delete them in the NucFlix iPhone app)', () => (Cloud.paired ? Who.show() : unpairTV()))}
+              ${setting('set-profile', 'Profile', S.cloud.profile ? S.cloud.profile.name : '—', 'Switch or add profiles (rename and delete them in the NucFlix phone app)', () => (Cloud.paired ? Who.show() : unpairTV()))}
               ${setting('set-line', 'IPTV Line', S.cloud.line ? S.cloud.line.name : '—', `${S.cloud.lines.length} line${S.cloud.lines.length === 1 ? '' : 's'} in your account`, () => chooseLine())}
-              ${Cloud.paired ? setting('set-unpair', 'Unpair This TV', Cloud.ownerName || '', 'Disconnect from your NucFlix account', () => confirmModal({ title: 'Unpair this TV?', message: 'It will need a new code from your iPhone to watch again.', okLabel: 'Unpair', danger: true, onOk: () => unpairTV() })) : setting('set-pair', 'Pair This TV', '', 'Connect to your NucFlix account', () => unpairTV())}
+              ${Cloud.paired ? setting('set-unpair', 'Unpair This TV', Cloud.ownerName || '', 'Disconnect from your NucFlix account', () => confirmModal({ title: 'Unpair this TV?', message: 'It will need a new code from your phone to watch again.', okLabel: 'Unpair', danger: true, onOk: () => unpairTV() })) : setting('set-pair', 'Pair This TV', '', 'Connect to your NucFlix account', () => unpairTV())}
               ${setting('set-exit', 'Exit NucFlix', '', 'Close the app', () => Native ? Native.exitApp() : toast('Exit'))}
             </div>
           </div>
