@@ -733,7 +733,12 @@ final class AppState {
             && credentials?.password == lineCreds.password && credentials?.normalizedBaseURL == lineCreds.normalizedBaseURL
         if sameLine && activeProfileID == profile.id && userInfo != nil { return }
 
-        if !sameLine { signOut() }
+        if !sameLine {
+            // A download playing since an offline start keeps playing when the connection comes back.
+            let offlinePlayback = activePlayback?.localFileURL != nil ? activePlayback : nil
+            signOut()
+            activePlayback = offlinePlayback
+        }
         cloudSync?.stop()
         activeProfileID = profile.id
         activeLineID = line.id

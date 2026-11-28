@@ -28,6 +28,8 @@ struct RootView: View {
                     LineFormView(isFirstLine: true) { cloud.selectLine($0.id) }
                 case .connecting:
                     ConnectingView()
+                case .offline:
+                    OfflineView()
                 case .main:
                     MainTabView()
                 }
@@ -104,7 +106,7 @@ struct RootView: View {
     }
 
     private enum Screen: Equatable {
-        case loading, signIn, whoIsWatching, firstLine, connecting, main
+        case loading, signIn, whoIsWatching, firstLine, connecting, offline, main
     }
 
     private var screen: Screen {
@@ -112,7 +114,7 @@ struct RootView: View {
         case .starting: return .loading
         case .signedOut: return .signIn
         case .signedIn:
-            guard cloud.profilesLoaded, cloud.linesLoaded else { return .loading }
+            guard cloud.profilesLoaded, cloud.linesLoaded else { return cloud.isOffline ? .offline : .loading }
             guard let profile = cloud.selectedProfile else { return .whoIsWatching }
             guard cloud.activeLine != nil else { return .firstLine }
             if appState.credentials != nil, appState.activeProfileID == profile.id { return .main }
@@ -126,6 +128,7 @@ struct ConnectingView: View {
     @Environment(AppState.self) var appState
     @Environment(CloudAccount.self) var cloud
     @State private var showLines = false
+    @State private var showDownloads = false
 
     var body: some View {
         ZStack {
@@ -153,6 +156,11 @@ struct ConnectingView: View {
                             .buttonStyle(.bordered)
                             .tint(.white)
                     }
+                    if !DownloadManager.shared.downloadedItems.isEmpty {
+                        Button("Watch Downloads") { showDownloads = true }
+                            .buttonStyle(.bordered)
+                            .tint(.white)
+                    }
                     Button("Switch Profile") { cloud.selectProfile(nil) }
                         .font(.footnote)
                         .foregroundStyle(.white.opacity(0.6))
@@ -167,6 +175,58 @@ struct ConnectingView: View {
         }
         .sheet(isPresented: $showLines) {
             LinesView().environment(cloud).environment(appState)
+        }
+        .sheet(isPresented: $showDownloads) {
+            DownloadsView().environment(appState)
+        }
+    }
+}
+
+/// Shown when the app starts with no connection: profiles and lines live only in Firestore (never on disk), so
+/// there's nothing to pick until it's back, but downloads play. Leaves by itself once the server answers.
+struct OfflineView: View {
+    @Environment(AppState.self) var appState
+    @State private var showDownloads = false
+    private var downloads = DownloadManager.shared
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            VStack(spacing: 18) {
+                NucFlixWordmark(height: 30)
+                    .padding(.bottom, 20)
+                Image(systemName: "wifi.slash")
+                    .font(.system(size: 44, weight: .light))
+                    .foregroundStyle(.white.opacity(0.7))
+                Text("You're offline")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(.white)
+                if downloads.downloadedItems.isEmpty {
+                    Text("Connect to the internet to watch NucFlix. Downloads you make play without a connection.")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.65))
+                        .multilineTextAlignment(.center)
+                } else {
+                    Text("Your downloads are ready to watch.")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.65))
+                    Button {
+                        showDownloads = true
+                    } label: {
+                        Label("Go to Downloads", systemImage: "arrow.down.circle.fill")
+                            .font(.headline)
+                            .frame(maxWidth: 260)
+                            .padding(.vertical, 6)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(AppTheme.netflixRed)
+                    .padding(.top, 8)
+                }
+            }
+            .padding(30)
+        }
+        .sheet(isPresented: $showDownloads) {
+            DownloadsView().environment(appState)
         }
     }
 }

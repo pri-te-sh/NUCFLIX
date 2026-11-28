@@ -129,6 +129,11 @@ final class CloudAccount {
     private(set) var profiles: [CloudProfile] = []
     private(set) var linesLoaded = false
     private(set) var profilesLoaded = false
+    /// Firestore couldn't reach the server before the household loaded (e.g. on a plane). The cache is memory-only,
+    /// so an offline start knows no profiles or lines; RootView offers the downloads instead.
+    private(set) var isOffline = false
+    @ObservationIgnored private var linesFromServer = false
+    @ObservationIgnored private var profilesFromServer = false
 
     private(set) var selectedProfileID: String?
     private(set) var activeLineID: String?
@@ -172,6 +177,9 @@ final class CloudAccount {
         pairedTVs = []
         linesLoaded = false
         profilesLoaded = false
+        isOffline = false
+        linesFromServer = false
+        profilesFromServer = false
         guard let user, !user.isAnonymous else {
             uid = nil
             email = nil
@@ -197,6 +205,9 @@ final class CloudAccount {
         listeners.append(userRef.collection("lines").addSnapshotListener { [weak self] snap, _ in
             Task { @MainActor in
                 guard let self, self.uid == uid, let snap else { return }
+                // An empty answer from the cache isn't "no lines": it's an offline start.
+                guard self.serverAnswered(snap) else { return }
+                if !snap.metadata.isFromCache { self.linesFromServer = true }
                 self.lines = snap.documents
                     .compactMap { CloudLine(id: $0.documentID, data: $0.data()) }
                     .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
@@ -216,11 +227,16 @@ final class CloudAccount {
         listeners.append(userRef.collection("profiles").addSnapshotListener { [weak self] snap, _ in
             Task { @MainActor in
                 guard let self, self.uid == uid, let snap else { return }
+                // An empty answer from the cache isn't "no profiles": it's an offline start.
+                guard self.serverAnswered(snap) else { return }
+                if !snap.metadata.isFromCache { self.profilesFromServer = true }
                 self.profiles = snap.documents
                     .compactMap { CloudProfile(id: $0.documentID, data: $0.data()) }
                     .sorted { ($0.order, $0.name) < ($1.order, $1.name) }
                 self.profilesLoaded = true
-                if let selected = self.selectedProfileID, !self.profiles.contains(where: { $0.id == selected }) {
+                // Only the server can say the chosen profile was deleted.
+                if self.profilesFromServer, let selected = self.selectedProfileID,
+                   !self.profiles.contains(where: { $0.id == selected }) {
                     self.selectProfile(nil)
                 }
                 await self.ensureFirstProfile()
@@ -473,9 +489,21 @@ final class CloudAccount {
 
     // MARK: First sign-in
 
-    /// A brand-new account gets one profile named after the signed-in person.
+    /// Whether a snapshot is a real answer. Firestore reports an empty list from its (memory-only) cache once it
+    /// gives up reaching the server; that means offline, not empty.
+    private func serverAnswered(_ snap: QuerySnapshot) -> Bool {
+        if snap.metadata.isFromCache && snap.isEmpty {
+            if !(linesLoaded && profilesLoaded) { isOffline = true }
+            return false
+        }
+        if !snap.metadata.isFromCache { isOffline = false }
+        return true
+    }
+
+    /// A brand-new account gets one profile named after the signed-in person. Only once the server says there are
+    /// none: offline, a profile made here would be uploaded later as a duplicate.
     private func ensureFirstProfile() async {
-        guard uid != nil, linesLoaded, profilesLoaded, profiles.isEmpty, !creatingFirstProfile else { return }
+        guard uid != nil, linesFromServer, profilesFromServer, profiles.isEmpty, !creatingFirstProfile else { return }
         creatingFirstProfile = true
         await saveProfile(name: (displayName ?? email ?? "Me").components(separatedBy: CharacterSet(charactersIn: " @")).first ?? "Me",
                           avatar: "red", kids: false)
