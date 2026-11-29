@@ -329,7 +329,7 @@ open NucFlix.xcodeproj
 3. Open Downloader, type **`pri-te-sh.github.io/NUCFLIX/tv`** (NUCFLIX in capitals) and choose **Go**. When the download finishes, choose **Install**, then **Open**. Downloader then offers to delete the file; you don't need it any more.
 4. The TV shows a pairing code and a QR code. On your phone, open NucFlix (iPhone or Android), choose **Pair a TV** (in Settings on iPhone, in Account on Android) and type the code, or scan the QR code with the phone's camera.
 
-With a computer instead: turn on **ADB debugging** in Developer options, download **[NucFlix-FireTV.apk](https://github.com/pri-te-sh/NUCFLIX/releases/latest/download/NucFlix-FireTV.apk)**, then run `adb connect <tv-ip>:5555` and `adb install NucFlix-FireTV.apk`. Every version is on the [Releases page](https://github.com/pri-te-sh/NUCFLIX/releases), and a newer APK installs over the old one, keeping the TV paired.
+With a computer instead: turn on **ADB debugging** in Developer options, download **[NucFlix-TV.apk](https://github.com/pri-te-sh/NUCFLIX/releases/latest/download/NucFlix-TV.apk)**, then run `adb connect <tv-ip>:5555` and `adb install NucFlix-TV.apk`. Every version is on the [Releases page](https://github.com/pri-te-sh/NUCFLIX/releases), and a newer APK installs over the old one, keeping the TV paired.
 
 #### Google TV
 
@@ -340,7 +340,7 @@ The same TV app runs on Google TV and Android TV (Android 8 or later): Google TV
 3. Open Downloader, type **`pri-te-sh.github.io/NUCFLIX/gtv`** (NUCFLIX in capitals) and choose **Go**. When the download finishes, choose **Install**, then **Open**.
 4. Pair the TV from your phone with **Pair a TV**, the same as on Fire TV.
 
-With a computer: turn on **USB debugging** (or **Wireless debugging**) in **Settings → System → Developer options**, then `adb connect <tv-ip>:5555` and `adb install NucFlix-FireTV.apk`. It's the same APK as the Fire TV app.
+With a computer: turn on **USB debugging** (or **Wireless debugging**) in **Settings → System → Developer options**, then `adb connect <tv-ip>:5555` and `adb install NucFlix-TV.apk`. It's the same APK as the Fire TV app.
 
 **Build from source.** No Gradle needed. The build script calls the Android SDK tools directly.
 
@@ -360,7 +360,7 @@ cd NucFlixFireTV
 - The first build downloads the Media3 ExoPlayer jars and R8 (`fetch-libs.sh`).
 - The first build also creates a signing key. **Back up `keystore.jks` and `local.properties` together.** A build signed with a different key can't update the installed app; it has to be uninstalled first, which unpairs the TV.
 - To point the Fire TV app at your own Firebase project, put that project's web app config in `NucFlixFireTV/web/firebase-config.js`.
-- Release APKs are plain `./build.sh` builds (never `--debug`). Each GitHub release carries both `NucFlix-FireTV.apk` and `NucFlix-Android.apk`, so the `releases/latest/download/…` links for both apps keep working.
+- Release APKs are plain `./build.sh` builds (never `--debug`). Each GitHub release carries `NucFlix-TV.apk` (the TV app, for Fire TV and Google TV) and `NucFlix-Android.apk`, so the `releases/latest/download/…` links keep working. Also attach the same TV APK as `NucFlix-FireTV.apk`, the old name that earlier links still use.
 
 ### 5. Android phone app
 
