@@ -18,7 +18,7 @@
 ![TMDB](https://img.shields.io/badge/TMDB-X--Ray%20cast-01B4E4?style=for-the-badge&logo=themoviedatabase&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-E50914?style=for-the-badge)](LICENSE)
 
-**[🌐 Project website](https://pri-te-sh.github.io/NUCFLIX/)** · **[⬇️ Download for Android](https://github.com/pri-te-sh/NUCFLIX/releases/latest/download/NucFlix-Android.apk)** · **[📺 Get it on Fire TV](#4-fire-tv-app)**
+**[🌐 Project website](https://pri-te-sh.github.io/NUCFLIX/)** · **[⬇️ Download for Android](https://github.com/pri-te-sh/NUCFLIX/releases/latest/download/NucFlix-Android.apk)** · **[📺 Get it on Fire TV](#4-fire-tv-app)** · **[📺 Get it on Google TV](#google-tv)**
 
 [Features](#-features) · [Smart features](#-smart-features) · [Screenshots](#-screenshots) · [How it works](#-how-it-works) · [Getting started](#-getting-started) · [Project layout](#-project-layout) · [Privacy](#-privacy--security) · [License](#-license)
 
@@ -330,6 +330,17 @@ open NucFlix.xcodeproj
 4. The TV shows a pairing code and a QR code. On your phone, open NucFlix (iPhone or Android), choose **Pair a TV** (in Settings on iPhone, in Account on Android) and type the code, or scan the QR code with the phone's camera.
 
 With a computer instead: turn on **ADB debugging** in Developer options, download **[NucFlix-FireTV.apk](https://github.com/pri-te-sh/NUCFLIX/releases/latest/download/NucFlix-FireTV.apk)**, then run `adb connect <tv-ip>:5555` and `adb install NucFlix-FireTV.apk`. Every version is on the [Releases page](https://github.com/pri-te-sh/NUCFLIX/releases), and a newer APK installs over the old one, keeping the TV paired.
+
+#### Google TV
+
+The same TV app runs on Google TV and Android TV (Android 8 or later): Google TV Streamer, Chromecast with Google TV and smart TVs.
+
+1. Turn on Developer options: **Settings → System → About**, then click **Android TV OS build** 7 times.
+2. On the TV, install **Downloader** (by AFTVnews) from Google Play, then allow it: **Settings → Apps → Security & restrictions → Unknown sources → Downloader → On**.
+3. Open Downloader, type **`pri-te-sh.github.io/NUCFLIX/gtv`** (NUCFLIX in capitals) and choose **Go**. When the download finishes, choose **Install**, then **Open**.
+4. Pair the TV from your phone with **Pair a TV**, the same as on Fire TV.
+
+With a computer: turn on **USB debugging** (or **Wireless debugging**) in **Settings → System → Developer options**, then `adb connect <tv-ip>:5555` and `adb install NucFlix-FireTV.apk`. It's the same APK as the Fire TV app.
 
 **Build from source.** No Gradle needed. The build script calls the Android SDK tools directly.
 
