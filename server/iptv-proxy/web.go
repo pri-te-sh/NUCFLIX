@@ -97,6 +97,8 @@ type Web struct {
 	macKey []byte
 	now    func() time.Time
 
+	httpsBase string // "https://name[:port]" when HTTPS is on: plain-HTTP visits to the app move there
+
 	mu       sync.Mutex
 	sessions map[string]*session
 	cache    map[string]*cacheEntry
@@ -146,6 +148,11 @@ func (wb *Web) serve(w http.ResponseWriter, r *http.Request, ip netip.Addr, ipAl
 	h := w.Header()
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
+	if wb.httpsBase != "" && r.TLS == nil && (escPath == "/" || escPath == "/app" || strings.HasPrefix(escPath, "/app/")) &&
+		strings.EqualFold(hostOnly(r.Host), hostOnly(strings.TrimPrefix(wb.httpsBase, "https://"))) {
+		http.Redirect(w, r, wb.httpsBase+r.URL.RequestURI(), http.StatusMovedPermanently)
+		return
+	}
 	switch {
 	case escPath == "/" || escPath == "/app":
 		http.Redirect(w, r, "/app/", http.StatusFound)

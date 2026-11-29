@@ -35,7 +35,7 @@ import (
 	"time"
 )
 
-const version = "1.3.0"
+const version = "1.4.0"
 
 const defaultAllow = "100.64.0.0/10,fd7a:115c:a1e0::/48," + // Tailscale
 	"192.168.0.0/16,10.0.0.0/8,172.16.0.0/12," + // home LAN
@@ -71,6 +71,10 @@ func main() {
 	ui := flag.Bool("ui", true, "serve the dashboard at /_ui/ (allowed networks, or an allowed IPTV login)")
 	webApp := flag.Bool("webapp", true, "serve the NucFlix web app at /app/ with its /api/ and /play/ routes")
 	webDir := flag.String("web-dir", "", "serve the web app from this folder instead of the copy built into the program")
+	tlsDomain := flag.String("tls-domain", "", "also serve HTTPS for this domain name, with a free Let's Encrypt certificate (TCP 443 must reach this PC)")
+	tlsListen := flag.String("tls-listen", ":443", "address for HTTPS (with -tls-domain)")
+	tlsCache := flag.String("tls-cache", "certs", "folder that keeps the certificate and its key (with -tls-domain)")
+	tlsEmail := flag.String("tls-email", "", "optional contact email given to Let's Encrypt")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
 
@@ -119,6 +123,22 @@ func main() {
 			logger.Fatalf("web app: %v", err)
 		}
 	}
+	if *tlsDomain != "" {
+		d := strings.ToLower(strings.TrimSuffix(*tlsDomain, "."))
+		if strings.ContainsAny(d, "/:* ") || !strings.Contains(d, ".") {
+			logger.Fatalf("config: bad -tls-domain %q", *tlsDomain)
+		}
+		*tlsDomain = d
+		if p.web != nil {
+			p.web.httpsBase = "https://" + d
+			if _, port, err := net.SplitHostPort(*tlsListen); err == nil && port != "443" {
+				p.web.httpsBase += ":" + port
+			}
+		}
+		tsrv, m := newTLSServer(d, *tlsListen, *tlsCache, *tlsEmail, p, logger)
+		go serveTLS(tsrv, logger)
+		go warmCert(m, d, *tlsListen, logger)
+	}
 
 	srv := &http.Server{
 		Addr:              *listen,
@@ -131,8 +151,12 @@ func main() {
 	if p.auth != nil {
 		logins = len(p.auth.entries)
 	}
-	logger.Printf("iptv-proxy %s listening on %s, upstream %s, allow %s, token %v, logins %d, dashboard %v, web app %v",
-		version, *listen, p.upstream, *allow, *token != "", logins, p.ui, p.web != nil)
+	httpsNote := "off"
+	if *tlsDomain != "" {
+		httpsNote = *tlsDomain + " on " + *tlsListen
+	}
+	logger.Printf("iptv-proxy %s listening on %s, upstream %s, allow %s, token %v, logins %d, dashboard %v, web app %v, https %s",
+		version, *listen, p.upstream, *allow, *token != "", logins, p.ui, p.web != nil, httpsNote)
 	logger.Fatal(srv.ListenAndServe())
 }
 
@@ -339,7 +363,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.setVia(final.Host)
 	}
 
-	base := "http://" + r.Host + prefix
+	base := requestScheme(r) + "://" + r.Host + prefix
 	n, werr := p.writeResponse(w, r, resp, final, base)
 
 	via := ""
@@ -412,7 +436,7 @@ func (p *Proxy) writeResponseWith(w http.ResponseWriter, r *http.Request, resp *
 			http.Error(w, "upstream read error", http.StatusBadGateway)
 			return 0, err
 		}
-		if out, ok := rewriteLogin(data, r.Host); ok {
+		if out, ok := rewriteLogin(data, r.Host, r.TLS != nil); ok {
 			data = out
 		}
 		return writeBody(w, r, resp.StatusCode, data)
@@ -559,7 +583,7 @@ func encodedTarget(s string) string {
 }
 
 // rewriteLogin points server_info in a player_api.php login response at the proxy.
-func rewriteLogin(data []byte, host string) ([]byte, bool) {
+func rewriteLogin(data []byte, host string, secure bool) ([]byte, bool) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
 	var m map[string]any
@@ -573,11 +597,17 @@ func rewriteLogin(data []byte, host string) ([]byte, bool) {
 	h, port, err := net.SplitHostPort(host)
 	if err != nil {
 		h, port = host, "80"
+		if secure {
+			port = "443"
+		}
 	}
 	si["url"] = h
 	si["port"] = port
 	si["https_port"] = port
 	si["server_protocol"] = "http"
+	if secure {
+		si["server_protocol"] = "https"
+	}
 	out, err := json.Marshal(m)
 	if err != nil {
 		return data, false

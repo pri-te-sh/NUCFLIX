@@ -52,7 +52,7 @@ provider's server. Keep both out of this public repo.
    the IPTV username and password to allow. It ends by printing:
 
    ```
-   iptv-proxy 1.3.0 ok
+   iptv-proxy 1.4.0 ok
    your address: 127.0.0.1
    upstream: http://<provider-host>
    ```
@@ -75,7 +75,7 @@ From a computer or browser on the remote network:
 curl.exe http://<home-ip>:47080/_status
 ```
 
-It should print `iptv-proxy 1.3.0 ok`, followed by your own address. `/_status` is
+It should print `iptv-proxy 1.4.0 ok`, followed by your own address. `/_status` is
 open to everyone, so this only proves the connection; streaming still needs the login.
 
 - **The player reports `401`:** the username or password doesn't match the login
@@ -209,3 +209,32 @@ The proxy also serves the NucFlix web app at `http://<home-ip>:47080/` (it redir
 - **Updating the web app only:** run with `-web-dir <folder>` to serve a folder instead of the copy built into
   the program. `-webapp=false` turns the web app off.
 - **Building:** `./build.sh` on the Mac builds `web/`, embeds it, runs the tests, and writes both exes to `dist/`.
+
+## 8. HTTPS on your own domain name
+
+The proxy can also serve HTTPS for one name, such as `nucflix.example.com`, with a free
+Let's Encrypt certificate that it gets and renews by itself. Browsers then show the app
+as secure, and the line's login travels encrypted between the browser and the home.
+
+1. **DNS:** add an `A` record for the name pointing at `<home-ip>`. Anyone who looks the
+   name up can see that IP.
+2. **Router:** forward external TCP `443` to TCP `443` on the mini PC, the same way as
+   `47080` in section 2.
+3. **Install:** re-run the installer with the name:
+
+   ```powershell
+   .\install.ps1 -Domain nucflix.example.com
+   ```
+
+   It opens TCP 443 in Windows Firewall, keeps the certificate in
+   `C:\ProgramData\iptv-proxy\certs` (admins only) and remembers the name for later runs.
+   `-Domain none` turns HTTPS off again.
+4. **Check:** the log shows `TLS certificate for <name> ready` within a minute. If it
+   says `not ready`, the name doesn't point at the home yet, or 443 isn't forwarded.
+
+Plain-HTTP visits to the web app by that name move to HTTPS automatically. Port `47080`
+keeps working for the apps. Xtream apps may also use `https://<name>` as the server
+address.
+
+From inside the home network the name may connect slowly or not at all, because some
+routers handle traffic to their own public IP badly. Test from outside the home.

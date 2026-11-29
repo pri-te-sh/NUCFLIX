@@ -10,6 +10,10 @@
 #   -AddLogin   add another allowed IPTV line
 #   -SetLogin   replace the allowed lines with a new one
 #   -NoLogin    turn login-based access off (allow list only)
+#   -Domain     also serve HTTPS for this name (e.g. nucflix.example.com) with a free
+#               Let's Encrypt certificate. The name must point at the home IP and the
+#               router must forward TCP 443 to this PC. Kept for later runs; -Domain none
+#               turns HTTPS off.
 
 #Requires -RunAsAdministrator
 param(
@@ -20,6 +24,8 @@ param(
     [string]$Allow = "100.64.0.0/10,fd7a:115c:a1e0::/48,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,127.0.0.0/8,::1/128",
     # Optional secret path prefix that works from any IP, e.g. -Token "<secret>".
     [string]$Token = "",
+    [string]$Domain = "",
+    [int]$HttpsPort = 443,
     [switch]$AddLogin,
     [switch]$SetLogin,
     [switch]$NoLogin
@@ -30,6 +36,8 @@ $RuleName = "IPTV proxy (TCP $Port)"
 $Dir = Join-Path $env:ProgramData "iptv-proxy"
 $Logins = Join-Path $Dir "logins.txt"
 $UpstreamFile = Join-Path $Dir "upstream.txt"
+$DomainFile = Join-Path $Dir "domain.txt"
+$Certs = Join-Path $Dir "certs"
 
 $exeName = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "iptv-proxy-arm64.exe" } else { "iptv-proxy.exe" }
 $src = Join-Path $PSScriptRoot $exeName
@@ -57,6 +65,17 @@ if (-not $Upstream) {
 if (-not $Upstream) { $Upstream = (Read-Host "IPTV provider base URL (for example http://provider.example)").Trim() }
 if ($Upstream -notmatch '^https?://[^\s"]+$') { throw "The provider URL must start with http:// or https://" }
 Set-Content -Path $UpstreamFile -Value $Upstream -Encoding ascii
+
+# HTTPS name: -Domain, else the one saved by an earlier install. "none" turns it off.
+if (-not $Domain -and (Test-Path $DomainFile)) { $Domain = (Get-Content $DomainFile -TotalCount 1).Trim() }
+if ($Domain -eq "none") { $Domain = ""; Remove-Item $DomainFile -ErrorAction SilentlyContinue }
+if ($Domain) {
+    if ($Domain -notmatch '^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$') { throw "-Domain must be a name like nucflix.example.com" }
+    Set-Content -Path $DomainFile -Value $Domain -Encoding ascii
+    # The certificate's private key lives here: SYSTEM and Administrators only.
+    New-Item -ItemType Directory -Force -Path $Certs | Out-Null
+    icacls $Certs /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" | Out-Null
+}
 
 if (-not $NoLogin) {
     $needLogin = $SetLogin -or $AddLogin -or -not (Test-Path $Logins) -or
@@ -94,6 +113,7 @@ if (-not $NoLogin) {
 $argLine = "-listen :$Port -upstream $Upstream -allow $Allow -log `"$Dir\iptv-proxy.log`""
 if (-not $NoLogin) { $argLine += " -logins `"$Logins`"" }
 if ($Token) { $argLine += " -token $Token" }
+if ($Domain) { $argLine += " -tls-domain $Domain -tls-listen :$HttpsPort -tls-cache `"$Certs`"" }
 
 Write-Host "Registering startup task '$TaskName' (runs as SYSTEM, restarts if it stops)..."
 $action    = New-ScheduledTaskAction -Execute $exe -Argument $argLine -WorkingDirectory $Dir
@@ -109,6 +129,13 @@ Write-Host "Opening Windows Firewall for TCP $Port..."
 Get-NetFirewallRule -DisplayName $RuleName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
 New-NetFirewallRule -DisplayName $RuleName -Direction Inbound -Protocol TCP -LocalPort $Port `
     -Action Allow -Profile Any | Out-Null
+$HttpsRule = "IPTV proxy HTTPS"
+Get-NetFirewallRule -DisplayName $HttpsRule -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+if ($Domain) {
+    Write-Host "Opening Windows Firewall for TCP $HttpsPort (HTTPS)..."
+    New-NetFirewallRule -DisplayName $HttpsRule -Direction Inbound -Protocol TCP -LocalPort $HttpsPort `
+        -Action Allow -Profile Any | Out-Null
+}
 
 Write-Host "Starting..."
 Start-ScheduledTask -TaskName $TaskName
@@ -121,6 +148,13 @@ try {
     if ($started) { Write-Host $started.Line }
     Write-Host "Installed. Log file: $Dir\iptv-proxy.log"
     Write-Host "Dashboard: http://localhost:$Port/_ui/  (from outside the home: http://<home IP>:$Port/_ui/ with your IPTV login)"
+    if ($Domain) {
+        $sfx = if ($HttpsPort -eq 443) { "" } else { ":$HttpsPort" }
+        Write-Host "Web app: https://$Domain$sfx/  (the certificate arrives within a minute; see the log for 'TLS certificate')"
+        Start-Sleep -Seconds 4
+        $tls = Get-Content (Join-Path $Dir "iptv-proxy.log") -Tail 20 | Select-String "TLS certificate" | Select-Object -Last 1
+        if ($tls) { Write-Host $tls.Line }
+    }
 } catch {
     Write-Warning "The proxy did not answer on port $Port. Check $Dir\iptv-proxy.log"
 }
