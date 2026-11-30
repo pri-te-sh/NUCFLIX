@@ -68,6 +68,7 @@ You bring the IPTV subscription; NucFlix doesn't provide or host any content.
 - **X-Ray**: who's in the current scene (photo, actor, character), trivia, the full cast, and each actor's bio and other titles (see [Smart features](#-smart-features))
 - Search from your phone with the built-in **phone helper**
 - **Install with the Downloader app:** type `pri-te-sh.github.io/NUCFLIX/tv` (Fire OS 7 or later), see [Fire TV app](#4-fire-tv-app)
+- **Updates itself:** offers each new version with an **Update now** button
 
 </td>
 </tr>
@@ -80,6 +81,7 @@ You bring the IPTV subscription; NucFlix doesn't provide or host any content.
 - **Smart Downloads**, **Picture-in-Picture**, screen lock, brightness and pinch to fill
 - **X-Ray**, next episode when the credits start, the dead-channel check and smart search
 - Sign in with **Google** or email
+- **Updates itself** from GitHub Releases, no app store needed
 - **[⬇️ Download the APK](https://github.com/pri-te-sh/NUCFLIX/releases/latest/download/NucFlix-Android.apk)** (Android 8.0 or later), see [Android phone app](#5-android-phone-app)
 
 </td>
@@ -329,6 +331,8 @@ open NucFlix.xcodeproj
 3. Open Downloader, type **`pri-te-sh.github.io/NUCFLIX/tv`** (NUCFLIX in capitals) and choose **Go**. When the download finishes, choose **Install**, then **Open**. Downloader then offers to delete the file; you don't need it any more.
 4. The TV shows a pairing code and a QR code. On your phone, open NucFlix (iPhone or Android), choose **Pair a TV** (in Settings on iPhone, in Account on Android) and type the code, or scan the QR code with the phone's camera.
 
+**Updates:** NucFlix checks for a new version when you open it (about once a day) and offers it with **Update now** / **Later**. The first time, it asks you to let NucFlix install apps: **Settings → My Fire TV → Developer options → Install unknown apps → NucFlix → On** (on Google TV: **Settings → Apps → Security & restrictions → Unknown sources → NucFlix**). Then choose **Install** and **Open**. See [Releases and in-app updates](#-releases-and-in-app-updates).
+
 With a computer instead: turn on **ADB debugging** in Developer options, download **[NucFlix-TV.apk](https://github.com/pri-te-sh/NUCFLIX/releases/latest/download/NucFlix-TV.apk)**, then run `adb connect <tv-ip>:5555` and `adb install NucFlix-TV.apk`. Every version is on the [Releases page](https://github.com/pri-te-sh/NUCFLIX/releases), and a newer APK installs over the old one, keeping the TV paired.
 
 #### Google TV
@@ -360,11 +364,11 @@ cd NucFlixFireTV
 - The first build downloads the Media3 ExoPlayer jars and R8 (`fetch-libs.sh`).
 - The first build also creates a signing key. **Back up `keystore.jks` and `local.properties` together.** A build signed with a different key can't update the installed app; it has to be uninstalled first, which unpairs the TV.
 - To point the Fire TV app at your own Firebase project, put that project's web app config in `NucFlixFireTV/web/firebase-config.js`.
-- Release APKs are plain `./build.sh` builds (never `--debug`). Each GitHub release carries `NucFlix-TV.apk` (the TV app, for Fire TV and Google TV) and `NucFlix-Android.apk`, so the `releases/latest/download/…` links keep working. Also attach the same TV APK as `NucFlix-FireTV.apk`, the old name that earlier links still use.
+- Release APKs are plain `./build.sh` builds (never `--debug`). Each GitHub release carries `NucFlix-TV.apk` (the TV app, for Fire TV and Google TV) and `NucFlix-Android.apk`, so the `releases/latest/download/…` links keep working. Also attach the same TV APK as `NucFlix-FireTV.apk`, the old name that earlier links still use. Then update `docs/updates.json` so installed TVs offer the update, see [Releases and in-app updates](#-releases-and-in-app-updates).
 
 ### 5. Android phone app
 
-**Install:** download **[NucFlix-Android.apk](https://github.com/pri-te-sh/NUCFLIX/releases/latest/download/NucFlix-Android.apk)** on the phone (Android 8.0 or later) and open it. Android asks once to allow installs from your browser or Files app. Then sign in with your NucFlix account. Every version is on the [Releases page](https://github.com/pri-te-sh/NUCFLIX/releases), and a newer APK installs over the old one, keeping your sign-in.
+**Install:** download **[NucFlix-Android.apk](https://github.com/pri-te-sh/NUCFLIX/releases/latest/download/NucFlix-Android.apk)** on the phone (Android 8.0 or later) and open it. Android asks once to allow installs from your browser or Files app. Then sign in with your NucFlix account. Every version is on the [Releases page](https://github.com/pri-te-sh/NUCFLIX/releases), and a newer APK installs over the old one, keeping your sign-in. Once you have a version with in-app updates, the app offers new versions itself (**Update now**); the first time, Android asks you to allow installs from NucFlix.
 
 **Build from source** (JDK 17 and the Android SDK, compile SDK 37):
 
@@ -382,6 +386,30 @@ cd NucFlixAndroid
 - Without the signing settings, release builds are signed with the debug key: fine for testing, but they can't update an APK from the Releases page. **Back up `release.jks` and `local.properties` together**; both stay out of git.
 - With your own Firebase project or signing key, add the key's SHA-1 and SHA-256 to the Android app in Firebase, or Google sign-in won't work.
 - The player shares its FFmpeg decoders, MKV extractor and live-TS repairs with the Fire TV app (`NucFlixFireTV/shared`, `NucFlixFireTV/jniLibs`).
+
+### 📦 Releases and in-app updates
+
+The TV app and the Android app update themselves from GitHub Releases. When the app opens (at most about once a day) it reads **[`docs/updates.json`](docs/updates.json)** from the website, compares its own entry (`tv` or `android`) with its `versionCode` and, if there's a newer one, offers it. The download shows its progress, and the APK is only handed to Android's installer if its **SHA-256** matches the manifest, it's the same app with exactly the advertised version, and it's **signed with the same key** as the installed app. The code is shared by both apps: `NucFlixFireTV/shared/com/pritesh/nucflix/update/` (the TV dialogs are `UpdatePrompt.java`, the phone's `data/AppUpdate.kt` + `ui/UpdateDialog.kt`).
+
+The manifest lives on GitHub Pages rather than coming from the GitHub API: the releases are tagged per app (`firetv-v…`, `android-v…`) but share one "latest", the API is rate-limited per IP (a whole household behind one address), and the manifest carries the checksum and the notes shown in the dialog.
+
+**To release a new version:**
+
+1. Bump the version: `android:versionCode` / `android:versionName` in `NucFlixFireTV/AndroidManifest.xml`, or `versionCode` / `versionName` in `NucFlixAndroid/app/build.gradle.kts`. The apps only update to a **higher `versionCode`**.
+2. Build with the release keys: `NucFlixFireTV/build.sh` (never `--debug`) and `cd NucFlixAndroid && ./gradlew assembleRelease`.
+3. Create the GitHub release and upload the APK. The TV app goes up twice, as `NucFlix-TV.apk` and `NucFlix-FireTV.apk` (the old name earlier links use); the phone app as `NucFlix-Android.apk`. Attach the other app's current APK too, so the `releases/latest/download/…` links for both keep working.
+   ```bash
+   cp NucFlixFireTV/build/NucFlix.apk /tmp/NucFlix-TV.apk && cp /tmp/NucFlix-TV.apk /tmp/NucFlix-FireTV.apk
+   gh release create firetv-v2.6.0 /tmp/NucFlix-TV.apk /tmp/NucFlix-FireTV.apk NucFlix-Android.apk --title "NucFlix for TV 2.6.0" --notes-file notes.md
+   ```
+4. Fill in the manifest from the same APK file, then commit and push `docs/updates.json`. Do this **after** the upload: apps start downloading as soon as the website updates (GitHub Pages takes a minute or two).
+   ```bash
+   scripts/update-manifest.py tv NucFlixFireTV/build/NucFlix.apk --notes "One or two short sentences on what's new."
+   scripts/update-manifest.py android NucFlixAndroid/app/build/outputs/apk/release/app-release.apk --notes "..."
+   ```
+   The script reads the version from the APK, records its size and SHA-256, points the entry at `releases/download/<tag>/<asset>` (tag `firetv-v<versionName>` or `android-v<versionName>`; `--tag` to change it) and refuses debug-signed APKs.
+
+**Testing an update locally:** build the app with a lower `versionCode` and the manifest URL pointed at your Mac (TV: `update_manifest_url` in `NucFlixFireTV/res/values/strings.xml`; phone: `./gradlew assembleRelease -Pnucflix.updateManifest=http://10.0.2.2:8765/updates.json`), install it on an emulator, then build the real version and serve it with a manifest made by `scripts/update-manifest.py … --url http://10.0.2.2:8765/<apk> --manifest <dir>/updates.json` and `python3 -m http.server 8765 -d <dir>`. Updates only install over an app signed with the same key.
 
 ### 🧪 Developing against the emulators
 
@@ -414,8 +442,11 @@ cd firebase && npx firebase emulators:start --only auth,firestore,functions
 │   └── build.sh              Gradle-less build
 ├── firebase/                 Firestore rules, emulator tests, deploy scripts
 │   └── functions/            AI Cloud Functions (Ollama Clef + Gemma 4), X-Ray (TMDB + face matching) and their mocks
-├── scripts/fetch-vlckit.sh   downloads the iOS player engine
-└── docs/                     the website (GitHub Pages); docs/tv/ is the Downloader short link, docs/images/ the artwork
+├── scripts/
+│   ├── fetch-vlckit.sh       downloads the iOS player engine
+│   └── update-manifest.py    fills in docs/updates.json for a release
+└── docs/                     the website (GitHub Pages); docs/tv/ is the Downloader short link, docs/images/ the artwork,
+                              docs/updates.json the in-app update manifest
 ```
 
 ## 🔒 Privacy & security
@@ -430,6 +461,7 @@ cd firebase && npx firebase emulators:start --only auth,firestore,functions
 - **What the AI sees.** Small (~512 px) JPEG frames during the checks described above, category names, and search text. Never your IPTV login, profiles or watch history. Frames are not stored.
 - **X-Ray.** When you open it, one ~768 px frame goes to the `xray` function, which compares the faces in it with the title's cast photos. The frame is not stored; what is kept (shared by all households, since it is public film data) is the title's cast, each actor's face embedding from their TMDB photo, and which cast members were in each 10-second stretch of the title. Titles are looked up on TMDB by name and year, and the TMDB key stays in Secret Manager.
 - **Release builds aren't debuggable.** The Fire TV WebView can only be inspected in `--debug` builds.
+- **Checked updates.** In-app updates install only an APK whose SHA-256 matches the manifest and that is signed with the same key as the installed app; Android's own installer still asks before anything is installed.
 
 ## 🗺 Roadmap
 

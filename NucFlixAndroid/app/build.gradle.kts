@@ -39,6 +39,10 @@ android {
         firebase.forEach { (key, value) -> buildConfigField("String", "FIREBASE_$key", "\"$value\"") }
         // -Pnucflix.emulator=true points a build at the local Firebase emulators (testing only).
         buildConfigField("boolean", "FIREBASE_EMULATOR", (project.findProperty("nucflix.emulator") as String?).toBoolean().toString())
+        // In-app updates read the "android" entry of this manifest. -Pnucflix.updateManifest=<url> points a test
+        // build at a local one.
+        val updateManifest = project.findProperty("nucflix.updateManifest") as String? ?: "https://pri-te-sh.github.io/NUCFLIX/updates.json"
+        buildConfigField("String", "UPDATE_MANIFEST", "\"$updateManifest\"")
     }
 
     signingConfigs {

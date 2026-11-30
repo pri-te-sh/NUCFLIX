@@ -8,6 +8,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.MemoryCacheSettings
 import com.google.firebase.functions.FirebaseFunctions
+import com.pritesh.nucflix.phone.data.AppUpdate
 import com.pritesh.nucflix.phone.data.CloudAccount
 import com.pritesh.nucflix.phone.data.DownloadManager
 import com.pritesh.nucflix.phone.data.Library
@@ -19,6 +20,9 @@ class NucFlixApp : Application() {
     lateinit var library: Library
         private set
     lateinit var downloads: DownloadManager
+        private set
+    /** In-app updates from the GitHub Releases APK (docs/updates.json). */
+    lateinit var updates: AppUpdate
         private set
     /** What the player screen should play next (handed over by the screen that started it). */
     var playRequest: PlayRequest? = null
@@ -48,5 +52,6 @@ class NucFlixApp : Application() {
         downloads = DownloadManager(this)
         library = Library(this, downloads)
         downloads.lines = { cloud.lines }
+        updates = AppUpdate(this)
     }
 }

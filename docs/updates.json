@@ -1,0 +1,22 @@
+{
+  "apps": {
+    "tv": {
+      "versionCode": 2,
+      "versionName": "2.5.0",
+      "minSdk": 26,
+      "url": "https://github.com/pri-te-sh/NUCFLIX/releases/download/firetv-v2.5.0/NucFlix-TV.apk",
+      "size": 2303825,
+      "sha256": "3f6bbc32218054464b6df6e66a3b322d6575d6e5411cc99dcb0290cb6cf42b96",
+      "notes": "The TV now explains how to pair it from the Android app as well as the iPhone app."
+    },
+    "android": {
+      "versionCode": 3,
+      "versionName": "0.6.0",
+      "minSdk": 26,
+      "url": "https://github.com/pri-te-sh/NUCFLIX/releases/download/android-v0.6.0/NucFlix-Android.apk",
+      "size": 7618752,
+      "sha256": "d6cff91db276b27b9d066be13135c297be4fd4514563d4e2dc16aff32e62b57c",
+      "notes": "Sign in on a new phone by scanning a QR code from a phone that's already signed in."
+    }
+  }
+}

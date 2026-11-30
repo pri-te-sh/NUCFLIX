@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.fragment.app.FragmentActivity
 import com.pritesh.nucflix.phone.ui.NucFlixTheme
 import com.pritesh.nucflix.phone.ui.Root
+import com.pritesh.nucflix.phone.ui.UpdateDialog
 import com.pritesh.nucflix.phone.ui.pairCodeFrom
 import com.pritesh.nucflix.phone.ui.signInCodeFrom
 
@@ -20,7 +21,18 @@ class MainActivity : FragmentActivity() {
         handle(intent)
         // Picks up downloads that were queued or running when the app last stopped.
         (application as NucFlixApp).downloads.resumeAll()
-        setContent { NucFlixTheme { Root(cloud, (application as NucFlixApp).library) } }
+        setContent {
+            NucFlixTheme {
+                Root(cloud, (application as NucFlixApp).library)
+                UpdateDialog((application as NucFlixApp).updates)
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Checks for a newer APK (at most about once a day) and offers it.
+        (application as NucFlixApp).updates.onResume(this)
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -6,6 +6,9 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -116,7 +119,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     private static final long START_TIMEOUT_MS = 20_000;
     private static final String TAG = "NucFlixPlayer";
-    private static final int MAX_LIVE_RETRIES = 5;
+    // Live channels keep reconnecting for about five minutes (delays grow to LIVE_RETRY_MAX_DELAY_MS) before
+    // giving up, so a provider hiccup or a Wi-Fi drop doesn't leave the viewer on an error screen.
+    private static final int MAX_LIVE_RETRIES = 40;
+    private static final long LIVE_RETRY_MAX_DELAY_MS = 8_000;
+    // A live channel whose picture hasn't moved for this long while it should be playing is reconnected.
+    private static final long LIVE_STALL_MS = 12_000;
     private static final int MAX_VOD_RETRIES = 3;
 
     // Player state (player thread only)
@@ -135,6 +143,18 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private int thumbId = 0;
     private double thumbSec = 0;
     private long lastRetryAt = 0;
+    private long stallPos = -1;
+    private long stallSince = 0;
+    private int loadEndedTicks = 0;
+    // Network watching: a stream that fails while the TV is offline waits for the network to come back
+    // (without using up its retries), then reconnects right away.
+    private ConnectivityManager connectivity;
+    private ConnectivityManager.NetworkCallback networkCallback;
+    private volatile boolean networkUp = true;
+    private boolean networkWasLost = false;
+    private boolean waitingForNetwork = false;
+    private double resumeAfterNetworkSec = 0;
+    private Runnable pendingReconnect;
     private JSONArray cachedAudioTracks = new JSONArray();
     private JSONArray cachedSubtitleTracks = new JSONArray();
     private volatile int videoW = 0;
@@ -158,6 +178,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             if (exo != null && currentVideoUrl != null && !playerFailed) {
                 // A stream that has played steadily for 30 s earns a fresh set of silent retries.
                 if (retries > 0 && exo.isPlaying() && SystemClock.elapsedRealtime() - lastRetryAt > 30_000) retries = 0;
+                if (isLive() && everReady) checkLiveStall();
                 if (playerPrepared) emitVideoState("tick", null);
                 player.postDelayed(this, 1000);
             }
@@ -174,6 +195,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
         playerThread.start();
         player = new Handler(playerThread.getLooper());
+        watchNetwork();
 
         phoneHelper = new PhoneHelper(HELPER_PORT, new PhoneActions());
 
@@ -223,6 +245,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     @Override
     protected void onDestroy() {
         phoneHelper.stop();
+        if (connectivity != null && networkCallback != null) {
+            try {
+                connectivity.unregisterNetworkCallback(networkCallback);
+            } catch (Exception ignored) {
+            }
+        }
         player.post(() -> {
             stopNativePlayer();
             if (exo != null) {
@@ -517,6 +545,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             videoW = 0;
             videoH = 0;
         }
+        stallPos = -1;
+        stallSince = SystemClock.elapsedRealtime();
         emitVideoState(event, null);
         try {
             p.setMediaSource(mediaSource(currentVideoUrl));
@@ -555,7 +585,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         // Live TS goes through the timestamp re-baser (repairs feeds with audio hours off the video clock).
         DataSource.Factory source = isLive() ? () -> new TsRebaseDataSource(http.createDataSource()) : http;
         return new ProgressiveMediaSource.Factory(source, withMkvRepair(extractors))
-                .setLoadErrorHandlingPolicy(RETRY_POLICY)
+                .setLoadErrorHandlingPolicy(isLive() ? LIVE_TS_POLICY : RETRY_POLICY)
                 .createMediaSource(item);
     }
 
@@ -603,6 +633,54 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         }
     };
 
+    /**
+     * A live TS feed must never be resumed inside ExoPlayer: the retry asks for "bytes=N-", the provider
+     * answers 200 with the live feed from now, and the HTTP source then reads and throws away N bytes of
+     * real-time video first, which can take hours, so the picture just stays frozen. Any load error ends the
+     * load instead, and retryOrFail() opens the channel again from the start.
+     */
+    private static final LoadErrorHandlingPolicy LIVE_TS_POLICY = new DefaultLoadErrorHandlingPolicy() {
+        @Override
+        public long getRetryDelayMsFor(LoadErrorInfo info) {
+            return C.TIME_UNSET;
+        }
+    };
+
+    /** Reconnects a live channel whose position hasn't moved for LIVE_STALL_MS while it should be playing. */
+    private void checkLiveStall() {
+        long now = SystemClock.elapsedRealtime();
+        long pos = exo.getCurrentPosition();
+        if (waitingForNetwork || pendingReconnect != null) {
+            stallPos = pos;
+            stallSince = now;
+            loadEndedTicks = 0;
+            return;
+        }
+        // The provider closed or broke the connection: nothing is loading and the buffer is about to run
+        // out. Reconnect now; waiting would leave the picture frozen while the clock runs past the data.
+        int state = exo.getPlaybackState();
+        boolean loadEnded = exo.getPlayWhenReady() && !exo.isLoading()
+                && (state == Player.STATE_READY || state == Player.STATE_BUFFERING)
+                && exo.getBufferedPosition() - pos < 3_000;
+        loadEndedTicks = loadEnded ? loadEndedTicks + 1 : 0;
+        if (loadEndedTicks >= 2) {
+            Log.w(TAG, "Live stream connection ended, reconnecting");
+            loadEndedTicks = 0;
+            retryOrFail("The channel stopped sending video.");
+            return;
+        }
+        if (!exo.getPlayWhenReady() || pos != stallPos) {
+            stallPos = pos;
+            stallSince = now;
+            return;
+        }
+        if (now - stallSince >= LIVE_STALL_MS) {
+            Log.w(TAG, "Live stream stalled for " + (now - stallSince) + " ms, reconnecting");
+            stallSince = now;
+            retryOrFail("The channel stopped sending video.");
+        }
+    }
+
     // Some provider feeds never become playable (e.g. audio timestamps hours ahead of video, seen on live
     // channels here): retry once, then say so instead of reconnecting for minutes.
     private final Runnable startWatchdog = () -> {
@@ -614,24 +692,99 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         else retryOrFail(msg);
     };
 
-    /** Live streams reconnect silently (the provider dropped or stalled); VOD resumes where it was. */
+    /**
+     * Live streams reconnect silently (the provider dropped or stalled); VOD resumes where it was. While the
+     * TV has no network, the stream waits for it instead of using up retries (see watchNetwork()).
+     */
     private void retryOrFail(String message) {
+        if (currentVideoUrl == null) return;
+        double cur = exo == null ? 0 : exo.getCurrentPosition() / 1000.0;
+        double pos = isLive() ? 0 : (cur > 1 ? cur : pendingSeekSeconds);
+        if (!networkUp) {
+            cancelPendingReconnect();
+            if (exo != null) exo.stop();
+            waitingForNetwork = true;
+            resumeAfterNetworkSec = pos;
+            playerBuffering = true;
+            Log.i(TAG, "No network; waiting for it before reconnecting: " + message);
+            emitVideoState("reconnecting", null);
+            return;
+        }
         int max = isLive() ? MAX_LIVE_RETRIES : MAX_VOD_RETRIES;
-        if (currentVideoUrl != null && retries < max) {
+        if (retries < max) {
             retries++;
             lastRetryAt = SystemClock.elapsedRealtime();
-            double cur = exo == null ? 0 : exo.getCurrentPosition() / 1000.0;
-            double pos = isLive() ? 0 : (cur > 1 ? cur : pendingSeekSeconds);
             if (exo != null) exo.stop();
-            String url = currentVideoUrl;
             playerBuffering = true;
             emitVideoState("reconnecting", null);
-            player.postDelayed(() -> {
-                if (url.equals(currentVideoUrl)) prepareCurrent(pos, true, "reconnecting");
-            }, 700L * retries);
+            long delay = isLive() ? Math.min(700L * retries, LIVE_RETRY_MAX_DELAY_MS) : 700L * retries;
+            Log.i(TAG, "Reconnecting (attempt " + retries + "/" + max + ") in " + delay + " ms: " + message);
+            scheduleReconnect(pos, delay);
             return;
         }
         fail(message);
+    }
+
+    private void scheduleReconnect(double pos, long delayMs) {
+        cancelPendingReconnect();
+        String url = currentVideoUrl;
+        pendingReconnect = () -> {
+            pendingReconnect = null;
+            if (url != null && url.equals(currentVideoUrl)) prepareCurrent(pos, true, "reconnecting");
+        };
+        player.postDelayed(pendingReconnect, delayMs);
+    }
+
+    private void cancelPendingReconnect() {
+        if (pendingReconnect != null) {
+            player.removeCallbacks(pendingReconnect);
+            pendingReconnect = null;
+        }
+    }
+
+    /**
+     * Follows the TV's network on the player thread. When it drops, failing streams wait for it; when it
+     * comes back, a waiting stream reconnects at once, and a live channel that was playing through the drop
+     * reconnects too (its old connection usually just hangs until the read timeout).
+     */
+    private void watchNetwork() {
+        connectivity = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        if (connectivity == null) return;
+        networkCallback = new ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onAvailable(Network network) {
+                networkUp = true;
+                boolean lost = networkWasLost;
+                networkWasLost = false;
+                if (currentVideoUrl == null || playerFailed) return;
+                if (waitingForNetwork) {
+                    Log.i(TAG, "Network is back; reconnecting");
+                    waitingForNetwork = false;
+                    retries = 0;
+                    scheduleReconnect(resumeAfterNetworkSec, 1_000);
+                } else if (lost && isLive() && everReady) {
+                    Log.i(TAG, "Network is back after a drop; reconnecting the live channel");
+                    retryOrFail("The network dropped.");
+                }
+            }
+
+            @Override
+            public void onLost(Network network) {
+                // The default network changes (Wi-Fi to Ethernet...) report onAvailable for the new one first.
+                NetworkCapabilities caps = connectivity.getNetworkCapabilities(connectivity.getActiveNetwork());
+                if (caps == null || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                    Log.i(TAG, "Network lost");
+                    networkUp = false;
+                    networkWasLost = true;
+                }
+            }
+        };
+        try {
+            connectivity.registerDefaultNetworkCallback(networkCallback, player);
+        } catch (Exception e) {
+            Log.w(TAG, "Couldn't watch the network: " + e);
+            networkCallback = null;
+        }
     }
 
     private void fail(String message) {
@@ -654,6 +807,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             case PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED:
             case PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED:
             case PlaybackException.ERROR_CODE_DECODING_FAILED:
+            case PlaybackException.ERROR_CODE_TIMEOUT:
+            case PlaybackException.ERROR_CODE_UNSPECIFIED:
+            case PlaybackException.ERROR_CODE_REMOTE_ERROR:
+            case PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE:
+            case PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED:
                 return true;
             case PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS:
                 int code = httpCode(e);
@@ -832,6 +990,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void stopNativePlayer() {
         scrubbing = false;
         thumbId = 0;
+        cancelPendingReconnect();
+        waitingForNetwork = false;
         player.removeCallbacks(videoTick);
         player.removeCallbacks(startWatchdog);
         currentVideoUrl = null;
@@ -959,6 +1119,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             s.put("subtitleTracks", cachedSubtitleTracks);
             s.put("selectedAudioTrack", selectedAudioTrack);
             s.put("selectedSubtitleTrack", selectedSubtitleTrack);
+            s.put("offline", waitingForNetwork);
             if (errorMsg != null) s.put("error", errorMsg);
             evalJs("window.App && App.onNativeVideoState(" + s.toString() + ")");
         } catch (Exception ignored) {

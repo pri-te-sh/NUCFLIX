@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">NucFlix</string>
+    <!-- In-app updates read this app's "tv" entry here (docs/updates.json on the GitHub Pages site). -->
+    <string name="update_manifest_url" translatable="false">https://pri-te-sh.github.io/NUCFLIX/updates.json</string>
 </resources>

@@ -3633,7 +3633,7 @@
         } else if (st.buffering || st.event === 'loading' || st.event === 'reconnecting') {
           status.hidden = false;
           status.classList.remove('error');
-          const label = st.event === 'loading' ? 'Loading stream…' : st.event === 'reconnecting' ? 'Reconnecting…' : 'Buffering…';
+          const label = st.offline ? 'No network. Waiting to reconnect…' : st.event === 'loading' ? 'Loading stream…' : st.event === 'reconnecting' ? 'Reconnecting…' : 'Buffering…';
           status.innerHTML = `<div class="spinner"></div><span>${label}</span>`;
         } else if (st.event === 'paused' || (st.playing === false && st.event !== 'tick')) {
           status.hidden = false;
