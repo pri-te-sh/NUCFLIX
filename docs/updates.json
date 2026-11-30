@@ -1,13 +1,13 @@
 {
   "apps": {
     "tv": {
-      "versionCode": 3,
-      "versionName": "2.6.0",
+      "versionCode": 4,
+      "versionName": "2.6.1",
       "minSdk": 26,
-      "url": "https://github.com/pri-te-sh/NUCFLIX/releases/download/firetv-v2.6.0/NucFlix-TV.apk",
-      "size": 2316113,
-      "sha256": "66e68674ecc9280101fda5f3e369bad0ce9e203f63a15f231ec963dca176e803",
-      "notes": "Live TV now reconnects by itself after a frozen channel or a network drop, and NucFlix can update itself from now on."
+      "url": "https://github.com/pri-te-sh/NUCFLIX/releases/download/firetv-v2.6.1/NucFlix-TV.apk",
+      "size": 2320209,
+      "sha256": "12ff37256474ad7b74c59499b424c398fe708acfff3683f024943637a6074591",
+      "notes": "Live channels no longer freeze when the provider's clock jumps: the picture and sound stay in sync."
     },
     "android": {
       "versionCode": 4,
