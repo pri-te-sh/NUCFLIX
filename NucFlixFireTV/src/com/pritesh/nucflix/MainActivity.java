@@ -56,6 +56,7 @@ import androidx.media3.common.text.CueGroup;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.datasource.HttpDataSource;
+import androidx.media3.exoplayer.DecoderCounters;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -125,6 +126,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private static final long LIVE_RETRY_MAX_DELAY_MS = 8_000;
     // A live channel whose picture hasn't moved for this long while it should be playing is reconnected.
     private static final long LIVE_STALL_MS = 12_000;
+    // A live channel whose clock runs (audio playing) but shows no new video frame for this long is reconnected.
+    private static final long LIVE_FROZEN_MS = 8_000;
+    // Retries are forgiven only after this long of steady playback (video frames moving, not just the clock).
+    private static final long STEADY_RESET_MS = 30_000;
     private static final int MAX_VOD_RETRIES = 3;
 
     // Player state (player thread only)
@@ -142,10 +147,13 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private boolean scrubbing = false;
     private int thumbId = 0;
     private double thumbSec = 0;
-    private long lastRetryAt = 0;
     private long stallPos = -1;
     private long stallSince = 0;
     private int loadEndedTicks = 0;
+    // Video progress: rendered-frame count, when it last moved, and since when playback has been steady.
+    private long framesRendered = -1;
+    private long framesMovedAt = 0;
+    private long steadySince = 0;
     // Network watching: a stream that fails while the TV is offline waits for the network to come back
     // (without using up its retries), then reconnects right away.
     private ConnectivityManager connectivity;
@@ -176,8 +184,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         @Override
         public void run() {
             if (exo != null && currentVideoUrl != null && !playerFailed) {
-                // A stream that has played steadily for 30 s earns a fresh set of silent retries.
-                if (retries > 0 && exo.isPlaying() && SystemClock.elapsedRealtime() - lastRetryAt > 30_000) retries = 0;
+                trackVideoProgress();
+                // A stream that has played steadily (picture moving) for 30 s earns a fresh set of silent retries.
+                if (retries > 0 && SystemClock.elapsedRealtime() - steadySince >= STEADY_RESET_MS) {
+                    Log.i(TAG, "Playing steadily again; retry count reset (was " + retries + ")");
+                    retries = 0;
+                }
                 if (isLive() && everReady) checkLiveStall();
                 if (playerPrepared) emitVideoState("tick", null);
                 player.postDelayed(this, 1000);
@@ -547,6 +559,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         }
         stallPos = -1;
         stallSince = SystemClock.elapsedRealtime();
+        framesRendered = -1;
+        framesMovedAt = stallSince;
+        steadySince = stallSince;
         emitVideoState(event, null);
         try {
             p.setMediaSource(mediaSource(currentVideoUrl));
@@ -646,6 +661,23 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         }
     };
 
+    /** Updates the rendered-frame count and the steady-playback mark (once a second, from videoTick). */
+    private void trackVideoProgress() {
+        long now = SystemClock.elapsedRealtime();
+        DecoderCounters c = exo.getVideoDecoderCounters();
+        long frames = -1;
+        if (c != null) {
+            c.ensureUpdated();
+            // Dropped and skipped frames count too: a slow decoder is still getting video, a starved one isn't.
+            frames = (long) c.renderedOutputBufferCount + c.droppedBufferCount + c.skippedOutputBufferCount;
+        }
+        boolean playing = exo.isPlaying();
+        if (frames != framesRendered || !playing) framesMovedAt = now;
+        framesRendered = frames;
+        boolean moving = exo.getVideoFormat() == null || (frames >= 0 && now - framesMovedAt < 2_000);
+        if (!playing || !moving) steadySince = now;
+    }
+
     /** Reconnects a live channel whose position hasn't moved for LIVE_STALL_MS while it should be playing. */
     private void checkLiveStall() {
         long now = SystemClock.elapsedRealtime();
@@ -667,6 +699,18 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             Log.w(TAG, "Live stream connection ended, reconnecting");
             loadEndedTicks = 0;
             retryOrFail("The channel stopped sending video.");
+            return;
+        }
+        // The clock (audio) runs but the picture doesn't: a feed whose video stopped or can't be lined up.
+        if (exo.isPlaying() && exo.getVideoFormat() != null && framesRendered >= 0
+                && now - framesMovedAt >= LIVE_FROZEN_MS) {
+            DecoderCounters c = exo.getVideoDecoderCounters();
+            Log.w(TAG, "Live picture frozen for " + (now - framesMovedAt) + " ms while the clock runs, reconnecting"
+                    + " (pos " + pos + " ms, buffered to " + exo.getBufferedPosition() + " ms"
+                    + (c == null ? "" : ", frames rendered " + c.renderedOutputBufferCount + " dropped "
+                    + c.droppedBufferCount + " skipped " + c.skippedOutputBufferCount) + ")");
+            framesMovedAt = now;
+            retryOrFail("The channel's picture stopped.");
             return;
         }
         if (!exo.getPlayWhenReady() || pos != stallPos) {
@@ -713,7 +757,6 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         int max = isLive() ? MAX_LIVE_RETRIES : MAX_VOD_RETRIES;
         if (retries < max) {
             retries++;
-            lastRetryAt = SystemClock.elapsedRealtime();
             if (exo != null) exo.stop();
             playerBuffering = true;
             emitVideoState("reconnecting", null);

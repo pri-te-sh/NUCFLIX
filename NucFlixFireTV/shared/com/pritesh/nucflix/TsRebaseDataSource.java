@@ -32,8 +32,17 @@ public final class TsRebaseDataSource implements DataSource {
 
     @Override
     public long open(DataSpec dataSpec) throws IOException {
-        rebaser = new TsTimestampRebaser((pid, off) ->
-                Log.i("NucFlix", "Re-basing TS audio PID " + pid + " by " + (off / 90_000.0) + " s"));
+        rebaser = new TsTimestampRebaser(new TsTimestampRebaser.Listener() {
+            @Override
+            public void onRebase(int pid, long off) {
+                Log.i("NucFlix", "Re-basing TS audio PID " + pid + " by " + (off / 90_000.0) + " s");
+            }
+
+            @Override
+            public void onJump(int pid, long jump) {
+                Log.i("NucFlix", "TS clock jump on PID " + pid + " of " + (jump / 90_000.0) + " s, smoothed over");
+            }
+        });
         out = new byte[0];
         outPos = 0;
         ended = false;
