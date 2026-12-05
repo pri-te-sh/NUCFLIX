@@ -762,3 +762,6 @@ async function redeemSignIn(deviceUid, raw) {
   await getAuth().deleteUser(deviceUid).catch(e => logger.warn('could not delete the anonymous user', { error: e.message }));
   return { token };
 }
+
+// Public demo line (free test streams) for app reviewers; see demo-line.js.
+export { demoLine } from './demo-line.js';
