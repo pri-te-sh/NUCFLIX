@@ -823,6 +823,8 @@ struct AccountView: View {
     @State private var showLines = false
     @State private var showPairTV = false
     @State private var showApproveDevice = false
+    @State private var showDeleteAccount = false
+    @State private var deleteAccountError: String?
     private var downloadManager = DownloadManager.shared
     @Environment(\.dismiss) private var dismiss
     @State private var showAdultConfirmation = false
@@ -1046,8 +1048,8 @@ struct AccountView: View {
                             .background(netflixSurfaceGray, in: RoundedRectangle(cornerRadius: 8))
                         }
 
-                        // Content & Parental Controls (NSFW filter)
-                        contentFilterSection
+                        // The adult-content (NSFW) switch isn't offered on iOS; a profile's setting can still be
+                        // changed on the TV and is applied here (see AppState.applyProfilePrefs).
 
                         // Section 2: DOWNLOADS (Exact Netflix App Settings Layout + Storage Bar)
                         VStack(alignment: .leading, spacing: 8) {
@@ -1407,6 +1409,42 @@ struct AccountView: View {
                                     .background(netflixSurfaceGray, in: RoundedRectangle(cornerRadius: 6))
                             }
                             .buttonStyle(.plain)
+
+                            Button(role: .destructive) {
+                                showDeleteAccount = true
+                            } label: {
+                                HStack(spacing: 8) {
+                                    if cloud.isBusy { ProgressView().tint(AppTheme.primaryRed) }
+                                    Text("Delete Account")
+                                        .font(.system(size: 15, weight: .semibold))
+                                }
+                                .foregroundStyle(AppTheme.primaryRed)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 40)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(cloud.isBusy)
+                            .confirmationDialog("Delete your Couchflix account?", isPresented: $showDeleteAccount, titleVisibility: .visible) {
+                                Button("Delete Account", role: .destructive) {
+                                    Task {
+                                        if await cloud.deleteAccount() {
+                                            dismiss()
+                                            appState.signOut()
+                                        } else {
+                                            deleteAccountError = cloud.authError ?? "Couldn't delete the account. Try again."
+                                        }
+                                    }
+                                }
+                                Button("Cancel", role: .cancel) {}
+                            } message: {
+                                Text("This permanently deletes the account and everything in it: profiles, IPTV lines, My List and watch history, on every device signed in to it. Paired TVs are unpaired. Downloads on this iPhone stay until you remove them.")
+                            }
+                            .alert("Couldn't delete the account", isPresented: Binding(
+                                get: { deleteAccountError != nil }, set: { if !$0 { deleteAccountError = nil } })) {
+                                Button("OK", role: .cancel) { deleteAccountError = nil }
+                            } message: {
+                                Text(deleteAccountError ?? "")
+                            }
 
                             Text("Couchflix for iOS • Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?") (Build \(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"))")
                                 .font(.system(size: 12))

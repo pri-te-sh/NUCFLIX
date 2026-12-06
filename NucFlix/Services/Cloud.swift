@@ -374,7 +374,56 @@ final class CloudAccount {
         return sent
     }
 
+    /// Signed in to a "Try the demo" guest account (made by the demoSignIn Cloud Function).
+    var isDemo: Bool { uid?.hasPrefix("demo-") ?? false }
+
+    /// "Try the demo": a fresh guest account that already has a profile and the free demo line, so the app opens
+    /// straight onto the catalog with no sign-up.
+    func tryDemo() async {
+        await run {
+            let result = try await Functions.functions(region: SmartAI.region).httpsCallable("demoSignIn").call()
+            guard let info = result.data as? [String: Any], let token = info["token"] as? String,
+                  let uid = info["uid"] as? String else {
+                throw CloudError.message("Couldn't start the demo. Please try again.")
+            }
+            // Choose the guest profile and demo line before the session starts, so nothing asks "Who's watching?".
+            if let profile = info["profileId"] as? String { UserDefaults.standard.set(profile, forKey: Self.profileKey(uid)) }
+            if let line = info["lineId"] as? String { UserDefaults.standard.set(line, forKey: Self.lineKey(uid)) }
+            try await Auth.auth().signIn(withCustomToken: token)
+        }
+    }
+
+    /// Deletes the whole account (profiles, IPTV lines, My List, history, paired TVs) on the server, then signs
+    /// out. Returns false, with `authError` set, if it couldn't.
+    @discardableResult
+    func deleteAccount() async -> Bool {
+        let uid = uid
+        var ok = false
+        await run {
+            _ = try await Functions.functions(region: SmartAI.region).httpsCallable("deleteAccount").call()
+            ok = true
+        }
+        guard ok else { return false }
+        if let uid {
+            UserDefaults.standard.removeObject(forKey: Self.profileKey(uid))
+            UserDefaults.standard.removeObject(forKey: Self.lineKey(uid))
+        }
+        signOutLocally()
+        return true
+    }
+
     func signOut() {
+        guard isDemo else { return signOutLocally() }
+        // Guest accounts are throwaway: delete this one on the way out. If that fails (say, offline), sign out anyway.
+        Task {
+            if !(await deleteAccount()) {
+                authError = nil
+                signOutLocally()
+            }
+        }
+    }
+
+    private func signOutLocally() {
         GIDSignIn.sharedInstance.signOut()
         try? Auth.auth().signOut()
     }

@@ -70,6 +70,24 @@ struct CloudAuthView: View {
                     }
                     .disabled(cloud.isBusy)
 
+                    Button {
+                        Task { await cloud.tryDemo() }
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "play.tv.fill")
+                                .font(.title3)
+                            Text("Try the demo")
+                                .font(.headline.weight(.bold))
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 15)
+                        .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(.white.opacity(0.25), lineWidth: 1))
+                        .foregroundStyle(.white)
+                    }
+                    .disabled(cloud.isBusy)
+                    .accessibilityHint("Opens Couchflix with free sample videos. No account needed.")
+
                     HStack {
                         Rectangle().fill(.white.opacity(0.18)).frame(height: 1)
                         Text("or use email").font(.caption).foregroundStyle(.white.opacity(0.5))

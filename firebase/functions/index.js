@@ -765,3 +765,6 @@ async function redeemSignIn(deviceUid, raw) {
 
 // Public demo line (free test streams) for app reviewers; see demo-line.js.
 export { demoLine } from './demo-line.js';
+
+// "Try the demo" guest accounts and account deletion; see account.js.
+export { demoSignIn, deleteAccount } from './account.js';
