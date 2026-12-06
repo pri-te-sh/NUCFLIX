@@ -14,7 +14,7 @@ struct PairTVView: View {
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 14) {
-                        Text("On the TV, open Couchflix — it shows an 8-character code and a QR code. Enter the code here, or scan the QR code with your iPhone camera, to give the TV your profiles, IPTV lines, My List and Continue Watching.")
+                        Text("On the TV, open the NucFlix app — it shows an 8-character code and a QR code. Enter the code here, or scan the QR code with your iPhone camera, to give the TV your profiles, IPTV lines, My List and Continue Watching.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                         TextField("K7Q2M9XD", text: $code)

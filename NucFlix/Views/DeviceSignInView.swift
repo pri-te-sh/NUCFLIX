@@ -95,7 +95,7 @@ struct DeviceSignInView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 22) {
-                    Text("On a phone or tablet that's already signed in to Couchflix, open **Account → Sign in another device** and enter this code, or scan the QR code with its camera.")
+                    Text("On a phone or tablet that's already signed in (Couchflix on iPhone, NucFlix on Android), open **Account → Sign in another device** and enter this code, or scan the QR code with its camera.")
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.7))
                         .multilineTextAlignment(.center)
@@ -233,7 +233,7 @@ struct ApproveDeviceView: View {
                 } else {
                     Section {
                         VStack(alignment: .leading, spacing: 14) {
-                            Text("On the phone or tablet you want to sign in, open Couchflix and choose **Sign in with another device**. Enter the code it shows, or scan its QR code with this \(UIDevice.current.model)'s camera.")
+                            Text("On the phone or tablet you want to sign in, open Couchflix (NucFlix on Android) and choose **Sign in with another device**. Enter the code it shows, or scan its QR code with this \(UIDevice.current.model)'s camera.")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             TextField("K7Q2M9XD", text: $code)
