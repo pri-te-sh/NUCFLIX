@@ -96,7 +96,7 @@ struct LineFormView: View {
                 .font(.system(size: 30, weight: .heavy, design: .rounded))
                 .foregroundStyle(.white)
 
-            Text("Your Xtream Codes login is saved to your NucFlix account,\nshared by every profile and your TVs.")
+            Text("Your Xtream Codes login is saved to your Couchflix account,\nshared by every profile and your TVs.")
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.65))
                 .multilineTextAlignment(.center)

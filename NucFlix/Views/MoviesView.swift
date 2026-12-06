@@ -197,7 +197,7 @@ struct MoviesView: View {
                 .frame(height: 168)
                 .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 
-                NucFlixLogoBadge(size: 15)
+                CouchflixLogoBadge(size: 15)
                     .padding(6)
             }
 
@@ -242,7 +242,7 @@ struct MovieDetailView: View {
                     topPreviewBanner
 
                     VStack(alignment: .leading, spacing: 14) {
-                        NucFlixSeriesTag(label: "FILM")
+                        CouchflixSeriesTag(label: "FILM")
 
                         Text(movie.cleanName)
                             .font(.system(size: 24, weight: .black))

@@ -44,7 +44,7 @@ struct LinesView: View {
                         }
                     }
                 } footer: {
-                    Text("Lines are saved in your NucFlix account (never on this iPhone) and shared by every profile and your TVs. Tap one to watch through it on this iPhone.")
+                    Text("Lines are saved in your Couchflix account (never on this iPhone) and shared by every profile and your TVs. Tap one to watch through it on this iPhone.")
                 }
 
                 Section {

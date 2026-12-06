@@ -329,7 +329,7 @@ struct ArtworkImageView: View {
                 endPoint: .bottomTrailing
             )
             VStack(spacing: 8) {
-                NucFlixLogoBadge(size: 26)
+                CouchflixLogoBadge(size: 26)
                 if !fallbackTitle.isEmpty {
                     let clean = XtreamTextFormatter.format(fallbackTitle).cleanTitle
                     Text(clean)
@@ -344,7 +344,7 @@ struct ArtworkImageView: View {
     }
 }
 
-// MARK: - "NucFlix" (Netflix iOS Clone) Design System
+// MARK: - Couchflix Design System
 
 enum AppTheme {
     static let netflixRed = Color(red: 0.898, green: 0.035, blue: 0.078) // #E50914
@@ -369,52 +369,101 @@ struct ObsidianBackgroundView: View {
     }
 }
 
-/// Authentic Vector 3D Folded Netflix "N" Ribbon Logo (Matches real Netflix iOS header & poster badge)
-struct NucFlixLogoBadge: View {
-    var size: CGFloat = 28
+enum CouchflixMark {
+    static let gap: Double = 48
+    static func lineWidth(_ side: CGFloat) -> CGFloat { side * 0.25 }
+    static let red = AppTheme.netflixRed
+    static let darkRed = AppTheme.darkRed
+    static let brightRed = Color(red: 0.98, green: 0.11, blue: 0.13)
+    // Where the ribbon folds, as fractions along the C (0 = top end, 1 = bottom end)
+    static let topFold: CGFloat = 0.30
+    static let bottomFold: CGFloat = 0.70
+    static let overlap: CGFloat = 0.03
+}
+
+/// The play triangle inside the "C".
+struct CouchflixPlay: Shape {
+    func path(in rect: CGRect) -> Path {
+        let side = min(rect.width, rect.height)
+        let h = side * 0.30, w = h * 0.88
+        let cx = rect.midX + side * 0.03
+        var p = Path()
+        p.move(to: CGPoint(x: cx - w / 2, y: rect.midY - h / 2))
+        p.addLine(to: CGPoint(x: cx + w / 2, y: rect.midY))
+        p.addLine(to: CGPoint(x: cx - w / 2, y: rect.midY + h / 2))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// One flat piece of the ribbon: a band along the C from `from` to `to` (fractions, 0 = top tip), its ends cut
+/// on a slant (`skewStart` / `skewEnd` degrees between the outer and inner edge) so the joins read as creases.
+/// `progress` lays the piece down from its start (animatable).
+struct RibbonPiece: Shape {
+    var from: Double
+    var to: Double
+    var skewStart: Double = 0
+    var skewEnd: Double = 0
+    var progress: Double = 1
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        guard progress > 0.001 else { return Path() }
+        let side = min(rect.width, rect.height)
+        let c = CGPoint(x: rect.midX, y: rect.midY)
+        let outer = side / 2, inner = side / 2 - CouchflixMark.lineWidth(side)
+        let span = 360 - 2 * CouchflixMark.gap
+        func angle(_ t: Double) -> Double { (360 - CouchflixMark.gap) - t * span }
+        let end = from + (to - from) * min(1, progress)
+        let a0 = angle(from), a1 = angle(end)
+        let a0i = a0 + skewStart, a1i = a1 + skewEnd
+        var p = Path()
+        p.addArc(center: c, radius: outer, startAngle: .degrees(a0), endAngle: .degrees(a1), clockwise: true)
+        p.addArc(center: c, radius: inner, startAngle: .degrees(a1i), endAngle: .degrees(a0i), clockwise: false)
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// The "C" folded from one ribbon: two darker arms behind, the bright middle sweep on top casting a shadow.
+/// Each piece's progress (0...1) lets the splash lay the ribbon down piece by piece.
+struct CouchflixRibbon: View {
+    var size: CGFloat
+    var top: Double = 1
+    var middle: Double = 1
+    var bottom: Double = 1
 
     var body: some View {
-        let width = size * 0.56
-        let height = size
-        let stemWidth = width * 0.34
-
-        Canvas { context, canvasSize in
-            let w = canvasSize.width
-            let h = canvasSize.height
-            let sw = stemWidth
-
-            // Left vertical stem (#B20710)
-            var leftPath = Path()
-            leftPath.move(to: CGPoint(x: 0, y: 0))
-            leftPath.addLine(to: CGPoint(x: sw, y: 0))
-            leftPath.addLine(to: CGPoint(x: sw, y: h))
-            leftPath.addLine(to: CGPoint(x: 0, y: h))
-            leftPath.closeSubpath()
-            context.fill(leftPath, with: .color(AppTheme.darkRed))
-
-            // Right vertical stem (#B20710)
-            var rightPath = Path()
-            rightPath.move(to: CGPoint(x: w - sw, y: 0))
-            rightPath.addLine(to: CGPoint(x: w, y: 0))
-            rightPath.addLine(to: CGPoint(x: w, y: h))
-            rightPath.addLine(to: CGPoint(x: w - sw, y: h))
-            rightPath.closeSubpath()
-            context.fill(rightPath, with: .color(AppTheme.darkRed))
-
-            // Center diagonal ribbon (#E50914) with cast shadow
-            var diagPath = Path()
-            diagPath.move(to: CGPoint(x: 0, y: 0))
-            diagPath.addLine(to: CGPoint(x: sw * 1.02, y: 0))
-            diagPath.addLine(to: CGPoint(x: w, y: h))
-            diagPath.addLine(to: CGPoint(x: w - sw * 1.02, y: h))
-            diagPath.closeSubpath()
-
-            context.drawLayer { layerCtx in
-                layerCtx.addFilter(.shadow(color: .black.opacity(0.75), radius: 2.5, x: 0, y: 1))
-                layerCtx.fill(diagPath, with: .color(AppTheme.netflixRed))
-            }
+        let a = Double(CouchflixMark.topFold), b = Double(CouchflixMark.bottomFold), o = Double(CouchflixMark.overlap)
+        let shade = Color(red: 0.50, green: 0.02, blue: 0.05)
+        ZStack {
+            RibbonPiece(from: 0, to: a + o, skewStart: -10, progress: top)
+                .fill(LinearGradient(colors: [CouchflixMark.darkRed, shade], startPoint: .topTrailing, endPoint: .leading))
+            RibbonPiece(from: b - o, to: 1, skewEnd: 10, progress: bottom)
+                .fill(LinearGradient(colors: [shade, CouchflixMark.darkRed], startPoint: .leading, endPoint: .bottomTrailing))
+            RibbonPiece(from: a - o, to: b + o, skewStart: 22, skewEnd: -22, progress: middle)
+                .fill(LinearGradient(colors: [CouchflixMark.brightRed, CouchflixMark.red], startPoint: .top, endPoint: .bottom))
+                .shadow(color: .black.opacity(0.75), radius: max(1, size * 0.035), x: 0, y: size * 0.008)
         }
-        .frame(width: width, height: height)
+        .frame(width: size, height: size)
+    }
+}
+
+/// The Couchflix mark: the ribbon "C" holding a white play triangle (header, posters, tiles).
+struct CouchflixLogoBadge: View {
+    var size: CGFloat = 28
+    var body: some View {
+        ZStack {
+            CouchflixRibbon(size: size)
+            CouchflixPlay().fill(.white)
+                .shadow(color: .black.opacity(0.45), radius: max(0.5, size * 0.03))
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }
 
@@ -435,13 +484,13 @@ struct NetflixTop10CornerBadge: View {
     }
 }
 
-/// Small "N SERIES" / "N FILM" header tag
-struct NucFlixSeriesTag: View {
+/// Small "SERIES" / "FILM" header tag with the Couchflix mark
+struct CouchflixSeriesTag: View {
     var label: String = "SERIES"
 
     var body: some View {
         HStack(spacing: 6) {
-            NucFlixLogoBadge(size: 15)
+            CouchflixLogoBadge(size: 15)
             Text(label)
                 .font(.system(size: 10, weight: .heavy))
                 .tracking(2.5)

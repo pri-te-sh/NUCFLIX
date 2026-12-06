@@ -2637,7 +2637,7 @@ struct MovieDownloadQualitySheet: View {
                                 .font(.system(size: 12, weight: .bold))
                                 .foregroundStyle(.white.opacity(0.8))
 
-                            Text("NucFlix automatically scans companion 4K, 1080p HD, and HEVC categories on your server and scales 1080p / 720p offline storage tiers so every quality tier uses its target storage footprint.")
+                            Text("Couchflix automatically scans companion 4K, 1080p HD, and HEVC categories on your server and scales 1080p / 720p offline storage tiers so every quality tier uses its target storage footprint.")
                                 .font(.system(size: 11))
                                 .foregroundStyle(.white.opacity(0.55))
                         }

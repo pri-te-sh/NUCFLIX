@@ -197,7 +197,7 @@ struct SeriesView: View {
                 .frame(height: 168)
                 .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 
-                NucFlixLogoBadge(size: 15)
+                CouchflixLogoBadge(size: 15)
                     .padding(6)
             }
 

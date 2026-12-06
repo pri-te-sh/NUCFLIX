@@ -200,7 +200,7 @@ final class CloudAccount {
 
     private func startListening(uid: String) {
         let userRef = db.collection("users").document(uid)
-        userRef.setData(["name": displayName ?? email ?? "NucFlix", "updatedAt": FieldValue.serverTimestamp()], merge: true)
+        userRef.setData(["name": displayName ?? email ?? "Couchflix", "updatedAt": FieldValue.serverTimestamp()], merge: true)
 
         listeners.append(userRef.collection("lines").addSnapshotListener { [weak self] snap, _ in
             Task { @MainActor in
@@ -273,7 +273,7 @@ final class CloudAccount {
             batch.setData(["name": String(name.prefix(80)), "platform": "firetv", "pairedAt": FieldValue.serverTimestamp()],
                           forDocument: db.collection("users").document(uid).collection("members").document(tvUid))
             batch.updateData(["status": "approved", "ownerUid": uid,
-                              "ownerName": String((displayName ?? email ?? "NucFlix").prefix(80)),
+                              "ownerName": String((displayName ?? email ?? "Couchflix").prefix(80)),
                               "approvedAt": FieldValue.serverTimestamp()], forDocument: ref)
             try await batch.commit()
             tvName = name
@@ -401,7 +401,7 @@ final class CloudAccount {
             case .emailAlreadyInUse: return "An account with this email already exists — sign in instead."
             case .weakPassword: return "Choose a password with at least 6 characters."
             case .invalidEmail: return "That doesn't look like a valid email address."
-            case .networkError: return "No connection to NucFlix. Check your internet and try again."
+            case .networkError: return "No connection to Couchflix. Check your internet and try again."
             case .tooManyRequests: return "Too many attempts. Wait a moment and try again."
             default: break
             }

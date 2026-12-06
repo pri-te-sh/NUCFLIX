@@ -976,7 +976,7 @@ struct IPTVPlayerView: View {
 
     private func errorOverlay(message: String) -> some View {
         VStack(spacing: 16) {
-            NucFlixLogoBadge(size: 42)
+            CouchflixLogoBadge(size: 42)
 
             Text("Stream Notice")
                 .font(.headline.weight(.bold))

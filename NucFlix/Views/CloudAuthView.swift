@@ -25,8 +25,8 @@ struct CloudAuthView: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 22) {
                     VStack(spacing: 10) {
-                        NucFlixWordmark(height: 54)
-                        Text(creating ? "Create your NucFlix account" : "Sign in to NucFlix")
+                        CouchflixWordmark(height: 54)
+                        Text(creating ? "Create your Couchflix account" : "Sign in to Couchflix")
                             .font(.title3.weight(.bold))
                             .foregroundStyle(.white)
                         Text("One account for your iPhone and TVs: profiles, My List and Continue Watching follow you everywhere.")
@@ -189,20 +189,18 @@ struct CloudAuthView: View {
     }
 }
 
-/// The NUCFLIX wordmark, letters slightly taller towards the ends like the TV app's logo.
-struct NucFlixWordmark: View {
+/// The Couchflix wordmark: the "C" mark followed by the name in a heavy rounded face.
+struct CouchflixWordmark: View {
     var height: CGFloat = 40
-    private let scales: [CGFloat] = [1.17, 1.075, 1.02, 1, 1.02, 1.075, 1.17]
 
     var body: some View {
-        HStack(spacing: height * 0.04) {
-            ForEach(Array("NUCFLIX".enumerated()), id: \.offset) { index, letter in
-                Text(String(letter))
-                    .font(.system(size: height, weight: .black, design: .default).width(.condensed))
-                    .scaleEffect(x: 1, y: scales[index])
-            }
+        HStack(spacing: height * 0.22) {
+            CouchflixLogoBadge(size: height * 1.05)
+            Text("Couchflix")
+                .font(.system(size: height * 0.9, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
         }
-        .foregroundStyle(AppTheme.netflixRed)
-        .accessibilityLabel("NUCFLIX")
+        .accessibilityElement()
+        .accessibilityLabel("Couchflix")
     }
 }

@@ -175,9 +175,9 @@ struct HomeView: View {
 
     private var netflixTopHeader: some View {
         HStack(spacing: 10) {
-            NucFlixLogoBadge(size: 32)
+            CouchflixLogoBadge(size: 32)
 
-            Text("NucFlix")
+            Text("Couchflix")
                 .font(.system(size: 25, weight: .bold))
                 .foregroundStyle(.white)
 
@@ -297,7 +297,7 @@ struct HomeView: View {
             // Top-Left Authentic 3D Red "N" Ribbon
             VStack {
                 HStack {
-                    NucFlixLogoBadge(size: 28)
+                    CouchflixLogoBadge(size: 28)
                         .padding(.top, 18)
                         .padding(.leading, 18)
                     Spacer()
@@ -409,7 +409,7 @@ struct HomeView: View {
 
             VStack {
                 HStack {
-                    NucFlixLogoBadge(size: 28)
+                    CouchflixLogoBadge(size: 28)
                         .padding(.top, 18)
                         .padding(.leading, 18)
                     Spacer()
@@ -535,7 +535,7 @@ struct HomeView: View {
                 ProgressView()
                     .tint(AppTheme.netflixRed)
                     .scaleEffect(1.3)
-                Text("Loading NucFlix...")
+                Text("Loading Couchflix...")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(.white.opacity(0.7))
             }
@@ -546,7 +546,7 @@ struct HomeView: View {
     // MARK: - "Only on NucFlix" Row (Matches "Only on Netflix" in Screenshot 1!)
 
     private func onlyOnNucFlixRow(
-        title: String = "Only on NucFlix",
+        title: String = "Only on Couchflix",
         movies: [XtreamVODStream],
         showTop10Badge: Bool = true
     ) -> some View {
@@ -575,7 +575,7 @@ struct HomeView: View {
                                     NetflixTop10CornerBadge()
                                         .padding(6)
                                 } else {
-                                    NucFlixLogoBadge(size: 18)
+                                    CouchflixLogoBadge(size: 18)
                                         .padding(8)
                                 }
                             }
@@ -617,7 +617,7 @@ struct HomeView: View {
                                     NetflixTop10CornerBadge()
                                         .padding(6)
                                 } else {
-                                    NucFlixLogoBadge(size: 18)
+                                    CouchflixLogoBadge(size: 18)
                                         .padding(8)
                                 }
                             }
@@ -876,7 +876,7 @@ private struct PersonalizedHeroCarousel: View {
 
             VStack {
                 HStack {
-                    NucFlixLogoBadge(size: 28)
+                    CouchflixLogoBadge(size: 28)
                         .padding(.top, 18)
                         .padding(.leading, 18)
                     Spacer()
@@ -1070,7 +1070,7 @@ private struct PersonalizedRailView: View {
             .frame(width: 118, height: 170)
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
-            NucFlixLogoBadge(size: 16)
+            CouchflixLogoBadge(size: 16)
                 .padding(6)
         }
         .frame(width: 118, height: 170)

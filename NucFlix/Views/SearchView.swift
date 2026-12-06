@@ -93,7 +93,7 @@ struct SearchView: View {
                     if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         Spacer()
                         ContentUnavailableView(
-                            "Search NucFlix Catalog",
+                            "Search Couchflix Catalog",
                             systemImage: "magnifyingglass",
                             description: Text("Search across \(appState.allMoviesCatalog.isEmpty ? appState.allLoadedMovies.count : appState.allMoviesCatalog.count) movies, \(appState.allSeriesCatalog.isEmpty ? appState.allLoadedSeries.count : appState.allSeriesCatalog.count) series, and \(appState.allLiveCatalog.isEmpty ? appState.allLoadedLiveStreams.count : appState.allLiveCatalog.count) live channels.")
                         )

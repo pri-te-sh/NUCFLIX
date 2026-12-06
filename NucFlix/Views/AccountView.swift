@@ -587,7 +587,7 @@ struct NetflixDeviceStorageBar: View {
 
                 HStack(spacing: 5) {
                     Rectangle().fill(netflixDownloadBlue).frame(width: 8, height: 8)
-                    Text("NucFlix (\(formattedNucflix))")
+                    Text("Couchflix (\(formattedNucflix))")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.9))
                 }
@@ -851,7 +851,7 @@ struct AccountView: View {
             withAnimation(.snappy) { appState.showAdultContent = true }
             return
         }
-        context.evaluatePolicy(policy, localizedReason: "Unlock adult (NSFW) content on NucFlix") { success, authError in
+        context.evaluatePolicy(policy, localizedReason: "Unlock adult (NSFW) content on Couchflix") { success, authError in
             DispatchQueue.main.async {
                 if success {
                     withAnimation(.snappy) { appState.showAdultContent = true }
@@ -1125,7 +1125,7 @@ struct AccountView: View {
                                         Text("Keep iPhone Awake")
                                             .font(.system(size: 16, weight: .regular))
                                             .foregroundStyle(.white)
-                                        Text("Stops auto-lock while NucFlix is open and downloading, so downloads stay at full speed")
+                                        Text("Stops auto-lock while Couchflix is open and downloading, so downloads stay at full speed")
                                             .font(.system(size: 13))
                                             .foregroundStyle(netflixMutedText)
                                     }
@@ -1314,7 +1314,7 @@ struct AccountView: View {
 
                         // NucFlix account: profile, IPTV lines, sign out
                         VStack(alignment: .leading, spacing: 8) {
-                            netflixSectionHeader("NucFlix Account")
+                            netflixSectionHeader("Couchflix Account")
 
                             VStack(spacing: 0) {
                                 Button {
@@ -1408,7 +1408,7 @@ struct AccountView: View {
                             }
                             .buttonStyle(.plain)
 
-                            Text("NucFlix for iOS • Version 2.4.0 (Build 2945)")
+                            Text("Couchflix for iOS • Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?") (Build \(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"))")
                                 .font(.system(size: 12))
                                 .foregroundStyle(Color(white: 0.42))
                         }
@@ -1478,7 +1478,7 @@ struct AccountView: View {
             .frame(width: 54, height: 54)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(appState.credentials?.lineName ?? "NucFlix")
+                Text(appState.credentials?.lineName ?? "Couchflix")
                     .font(.system(size: 20, weight: .bold))
                     .foregroundStyle(.white)
 
@@ -1775,7 +1775,7 @@ struct DownloadModeView: View {
                         .multilineTextAlignment(.center)
                 }
                 Text(downloadManager.hasPendingDownloads
-                     ? "\(downloadManager.activeDownloads.count + downloadManager.queuedDownloads.count) left • keep NucFlix open for the fastest downloads"
+                     ? "\(downloadManager.activeDownloads.count + downloadManager.queuedDownloads.count) left • keep Couchflix open for the fastest downloads"
                      : "All downloads finished")
                     .font(.system(size: 13))
                     .foregroundStyle(.white.opacity(0.4))

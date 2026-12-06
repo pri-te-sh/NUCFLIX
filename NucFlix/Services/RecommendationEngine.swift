@@ -370,7 +370,7 @@ enum RecommendationEngine {
                     reason = "Recommended for You"
                 }
             } else {
-                reason = index == 0 ? "New on NucFlix" : "Trending Now"
+                reason = index == 0 ? "New on Couchflix" : "Trending Now"
             }
             var tags: [String] = []
             switch item {
@@ -391,7 +391,7 @@ enum RecommendationEngine {
         // RAIL: Top Picks (time-of-day aware title)
         let topPicks = diversified(blendedItems, perCategory: isPersonalized ? 4 : 2, limit: 20, excluding: used)
         if !topPicks.isEmpty {
-            feed.rails.append(HomeRail(id: "top-picks", title: isPersonalized ? timeOfDayTitle(snap.now) : "Popular on NucFlix", items: topPicks))
+            feed.rails.append(HomeRail(id: "top-picks", title: isPersonalized ? timeOfDayTitle(snap.now) : "Popular on Couchflix", items: topPicks))
             topPicks.prefix(8).forEach { used.insert($0.id) }
         }
 
@@ -451,7 +451,7 @@ enum RecommendationEngine {
         fresh.sort { $0.1 > $1.1 }
         let freshItems = diversified(fresh.map(\.0).filter(hasArtwork), perCategory: 5, limit: 18, excluding: used)
         if freshItems.count >= 4 {
-            feed.rails.append(HomeRail(id: "new", title: "New on NucFlix", items: freshItems))
+            feed.rails.append(HomeRail(id: "new", title: "New on Couchflix", items: freshItems))
         }
 
         // RAIL: Top 10 Series Today (personalized ranking)

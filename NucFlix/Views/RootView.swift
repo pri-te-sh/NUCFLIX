@@ -193,7 +193,7 @@ struct OfflineView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             VStack(spacing: 18) {
-                NucFlixWordmark(height: 30)
+                CouchflixWordmark(height: 30)
                     .padding(.bottom, 20)
                 Image(systemName: "wifi.slash")
                     .font(.system(size: 44, weight: .light))
@@ -202,7 +202,7 @@ struct OfflineView: View {
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(.white)
                 if downloads.downloadedItems.isEmpty {
-                    Text("Connect to the internet to watch NucFlix. Downloads you make play without a connection.")
+                    Text("Connect to the internet to watch Couchflix. Downloads you make play without a connection.")
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.65))
                         .multilineTextAlignment(.center)
@@ -231,33 +231,39 @@ struct OfflineView: View {
     }
 }
 
-// MARK: - Netflix-Style Animated Splash ("N" ribbon reveal → ta-dum → zoom through the spectrum)
+// MARK: - Animated Splash (the ribbon folds into the "C", the play triangle pops in, then a zoom through the colour)
 
 struct NucFlixSplashView: View {
     let onFinish: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    // Ribbon build-up
-    @State private var leftStem: CGFloat = 0
-    @State private var diagonal: CGFloat = 0
-    @State private var rightStem: CGFloat = 0
-    // Ta-dum glow + zoom-through
+    // Ribbon build-up: top arm, middle sweep, bottom arm
+    @State private var top: Double = 0
+    @State private var middle: Double = 0
+    @State private var bottom: Double = 0
+    @State private var playScale: CGFloat = 0
+    // Glow + zoom-through
     @State private var glow: Double = 0
     @State private var zoom: CGFloat = 1
     @State private var logoOpacity: Double = 1
     @State private var streaks: CGFloat = 0
     @State private var streakOpacity: Double = 0
     @State private var wordmarkOpacity: Double = 0
+    // The yell: the C turns open like a jaw, the mouth shows and the uvula shakes
+    @State private var yelling = false
+    @State private var turn: Double = 0
+    @State private var stretch: CGFloat = 0
+    @State private var mouthOpen: Double = 0
+    @State private var uvulaDrop: CGFloat = 0
 
-    private let logoHeight: CGFloat = 150
-    private var logoWidth: CGFloat { logoHeight * 0.56 }
+    private let logoSize: CGFloat = 150
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            // Spectrum light streaks (the iconic Netflix "ribbon of colour" zoom)
+            // Bands of colour bursting outward as the camera flies through the mark
             SpectrumStreaksView(progress: streaks)
                 .opacity(streakOpacity)
                 .blur(radius: 1.5 + (1 - streaks) * 6)
@@ -265,88 +271,79 @@ struct NucFlixSplashView: View {
                 .allowsHitTesting(false)
 
             VStack(spacing: 26) {
-                ribbonLogo
+                mark
                     .shadow(color: AppTheme.netflixRed.opacity(0.85 * glow), radius: 30 * glow)
                     .scaleEffect(zoom)
                     .opacity(logoOpacity)
 
-                Text("NUCFLIX")
-                    .font(.system(size: 22, weight: .black))
-                    .tracking(8)
-                    .foregroundStyle(AppTheme.netflixRed)
+                Text("Couchflix")
+                    .font(.system(size: 30, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
                     .opacity(wordmarkOpacity * logoOpacity)
             }
         }
         .task { await runSequence() }
         .accessibilityElement()
-        .accessibilityLabel("NucFlix")
+        .accessibilityLabel("Couchflix")
     }
 
-    /// Three-piece folded "N": left stem rises, diagonal ribbon sweeps down, right stem rises
-    private var ribbonLogo: some View {
-        let stem = logoWidth * 0.34
-        return ZStack(alignment: .topLeading) {
-            // Left stem
-            Rectangle()
-                .fill(AppTheme.darkRed)
-                .frame(width: stem, height: logoHeight)
-                .scaleEffect(x: 1, y: leftStem, anchor: .bottom)
-
-            // Right stem
-            Rectangle()
-                .fill(AppTheme.darkRed)
-                .frame(width: stem, height: logoHeight)
-                .scaleEffect(x: 1, y: rightStem, anchor: .bottom)
-                .offset(x: logoWidth - stem)
-
-            // Diagonal ribbon, revealed top → bottom
-            DiagonalRibbonShape(stemWidth: stem)
-                .fill(
-                    LinearGradient(
-                        colors: [Color(red: 0.98, green: 0.07, blue: 0.11), AppTheme.netflixRed],
-                        startPoint: .top, endPoint: .bottom
-                    )
-                )
-                .shadow(color: .black.opacity(0.8), radius: 6, x: 0, y: 2)
-                .mask(
-                    VStack(spacing: 0) {
-                        Rectangle().frame(height: logoHeight * diagonal)
-                        Spacer(minLength: 0)
-                    }
-                )
+    /// The ribbon "C" laid down piece by piece, with the play triangle inside. When it yells, the C turns so its
+    /// opening points down like a dropped jaw, the mouth shows behind it and the uvula shakes.
+    private var mark: some View {
+        TimelineView(.animation(paused: !yelling)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            ZStack {
+                CouchflixYellMouth(size: logoSize, uvulaDrop: uvulaDrop, time: yelling ? t : 0)
+                    .opacity(mouthOpen)
+                ZStack {
+                    CouchflixRibbon(size: logoSize, top: top, middle: middle, bottom: bottom)
+                    CouchflixPlay()
+                        .fill(.white)
+                        .scaleEffect(playScale)
+                }
+                .rotationEffect(.degrees(turn))
+            }
+            .frame(width: logoSize, height: logoSize)
+            .scaleEffect(x: 1 - 0.05 * stretch, y: 1 + 0.09 * stretch)
+            // A shout-shake while yelling
+            .offset(x: yelling ? sin(t * 97) * 1.8 : 0, y: yelling ? cos(t * 83) * 1.3 : 0)
         }
-        .frame(width: logoWidth, height: logoHeight)
     }
 
     @MainActor
     private func runSequence() async {
         if reduceMotion {
-            leftStem = 1; diagonal = 1; rightStem = 1
+            top = 1; middle = 1; bottom = 1; playScale = 1
             withAnimation(.easeIn(duration: 0.3)) { wordmarkOpacity = 1 }
             try? await Task.sleep(nanoseconds: 900_000_000)
             onFinish()
             return
         }
 
-        TudumSoundPlayer.shared.play()
-
-        // 1. Build the N (0.0 – 0.7s)
-        withAnimation(.easeOut(duration: 0.28)) { leftStem = 1 }
-        try? await Task.sleep(nanoseconds: 180_000_000)
-        withAnimation(.easeInOut(duration: 0.3)) { diagonal = 1 }
+        // 1. Lay the ribbon down: top arm, then the middle sweep folds over it, then the bottom arm (0.0 – 0.8s)
+        withAnimation(.easeOut(duration: 0.25)) { top = 1 }
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        withAnimation(.easeInOut(duration: 0.35)) { middle = 1 }
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        withAnimation(.easeOut(duration: 0.25)) { bottom = 1 }
         try? await Task.sleep(nanoseconds: 220_000_000)
-        withAnimation(.easeOut(duration: 0.28)) { rightStem = 1 }
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.55)) { playScale = 1 }
 
-        // 2. "Ta-dum" glow pulses (synced with the two hits)
-        try? await Task.sleep(nanoseconds: 260_000_000)
-        withAnimation(.easeOut(duration: 0.12)) { glow = 1; wordmarkOpacity = 1 }
-        try? await Task.sleep(nanoseconds: 140_000_000)
-        withAnimation(.easeIn(duration: 0.18)) { glow = 0.35 }
+        // 2. Glow and show the name
+        try? await Task.sleep(nanoseconds: 220_000_000)
+        withAnimation(.easeOut(duration: 0.25)) { glow = 1; wordmarkOpacity = 1 }
+        try? await Task.sleep(nanoseconds: 450_000_000)
+
+        // 3. Yell: the C swings open like a jaw, swallows the play button, and the uvula drops and shakes
+        yelling = true
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.6)) { turn = 90; stretch = 1 }
+        withAnimation(.easeIn(duration: 0.16)) { playScale = 0.001 }
+        withAnimation(.easeOut(duration: 0.2)) { mouthOpen = 1 }
         try? await Task.sleep(nanoseconds: 120_000_000)
-        withAnimation(.easeOut(duration: 0.15)) { glow = 1.2 }
-        try? await Task.sleep(nanoseconds: 420_000_000)
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) { uvulaDrop = 1 }
+        try? await Task.sleep(nanoseconds: 780_000_000)
 
-        // 3. Zoom through the N into the light spectrum
+        // 4. Zoom down the throat into the colour
         withAnimation(.easeIn(duration: 0.75)) {
             zoom = 14
             wordmarkOpacity = 0
@@ -363,21 +360,67 @@ struct NucFlixSplashView: View {
     }
 }
 
-private struct DiagonalRibbonShape: Shape {
-    let stemWidth: CGFloat
 
-    func path(in rect: CGRect) -> Path {
+/// The inside of the yelling C: a dark mouth with a tongue, and the uvula hanging from the centre of the soft
+/// palate, vibrating. `time` drives the vibration (0 holds it still).
+private struct CouchflixYellMouth: View {
+    var size: CGFloat
+    var uvulaDrop: CGFloat
+    var time: Double
+
+    var body: some View {
+        let inner = size / 2 - CouchflixMark.lineWidth(size)
+        let uvulaWidth = size * 0.13
+        let uvulaHeight = size * 0.23
+        // Tucked a little under the ribbon so it hangs from its inner edge
+        let tuck = size * 0.03
+        ZStack {
+            // Mouth and tongue, clipped to the inside of the C
+            ZStack {
+                Circle()
+                    .fill(RadialGradient(colors: [Color(red: 0.08, green: 0, blue: 0.01), Color(red: 0.30, green: 0.01, blue: 0.04)],
+                                         center: .center, startRadius: 0, endRadius: inner))
+                Ellipse()
+                    .fill(LinearGradient(colors: [Color(red: 0.93, green: 0.36, blue: 0.43), Color(red: 0.70, green: 0.16, blue: 0.24)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .frame(width: inner * 1.7, height: inner * 0.9)
+                    .offset(y: inner * 0.72)
+            }
+            .frame(width: inner * 2 + 2, height: inner * 2 + 2)
+            .clipShape(Circle())
+            // Uvula: wobbles fast about where it hangs
+            UvulaShape()
+                .fill(LinearGradient(colors: [Color(red: 0.80, green: 0.20, blue: 0.28), Color(red: 1.0, green: 0.45, blue: 0.52)],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(width: uvulaWidth, height: uvulaHeight)
+                .scaleEffect(x: 1, y: max(0.001, uvulaDrop) * (1 + 0.06 * sin(time * 2 * .pi * 9)), anchor: .top)
+                .rotationEffect(.degrees(sin(time * 2 * .pi * 14) * 17 * Double(uvulaDrop)), anchor: .top)
+                .offset(y: -inner - tuck + uvulaHeight / 2)
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+/// A teardrop that is narrow where it hangs and round at the bottom.
+private struct UvulaShape: Shape {
+    func path(in r: CGRect) -> Path {
+        let w = r.width
+        let bulb = CGPoint(x: r.midX, y: r.maxY - w / 2)
         var p = Path()
-        p.move(to: CGPoint(x: 0, y: 0))
-        p.addLine(to: CGPoint(x: stemWidth * 1.02, y: 0))
-        p.addLine(to: CGPoint(x: rect.width, y: rect.height))
-        p.addLine(to: CGPoint(x: rect.width - stemWidth * 1.02, y: rect.height))
+        p.move(to: CGPoint(x: r.midX - w * 0.24, y: r.minY))
+        p.addCurve(to: CGPoint(x: r.minX, y: bulb.y),
+                   control1: CGPoint(x: r.midX - w * 0.22, y: r.minY + r.height * 0.35),
+                   control2: CGPoint(x: r.minX, y: bulb.y - r.height * 0.2))
+        p.addArc(center: bulb, radius: w / 2, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: true)
+        p.addCurve(to: CGPoint(x: r.midX + w * 0.24, y: r.minY),
+                   control1: CGPoint(x: r.maxX, y: bulb.y - r.height * 0.2),
+                   control2: CGPoint(x: r.midX + w * 0.22, y: r.minY + r.height * 0.35))
         p.closeSubpath()
         return p
     }
 }
 
-/// Vertical bands of colour that burst outward from the centre as the camera "flies" through the N
+/// Vertical bands of colour that burst outward from the centre as the camera "flies" through the mark
 private struct SpectrumStreaksView: View {
     var progress: CGFloat
 
@@ -434,88 +477,5 @@ private struct SpectrumStreaksView: View {
             z ^= z >> 31
             return Double(z % 1_000_000) / 1_000_000
         }
-    }
-}
-
-// MARK: - Synthesized "Ta-dum" Intro Sound
-
-/// Generates a short two-hit cinematic "ta-dum" in memory (no bundled audio asset).
-/// Uses the `.ambient` session so it respects the silent switch and doesn't interrupt other audio.
-final class TudumSoundPlayer {
-    static let shared = TudumSoundPlayer()
-    private var player: AVAudioPlayer?
-
-    func play() {
-        DispatchQueue.global(qos: .userInitiated).async {
-            let session = AVAudioSession.sharedInstance()
-            try? session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
-            try? session.setActive(true)
-            guard let data = Self.makeTudumWAV(),
-                  let player = try? AVAudioPlayer(data: data) else { return }
-            player.volume = 0.9
-            player.prepareToPlay()
-            player.play()
-            DispatchQueue.main.async { self.player = player }
-        }
-    }
-
-    private static func makeTudumWAV() -> Data? {
-        let sampleRate = 44_100.0
-        let duration = 2.2
-        let count = Int(sampleRate * duration)
-        var samples = [Float](repeating: 0, count: count)
-
-        /// Percussive low "boom": pitch-dropping sine + short noise transient + harmonic body
-        func addHit(at start: Double, baseFreq: Double, decay: Double, gain: Float) {
-            let startIndex = Int(start * sampleRate)
-            var phase = 0.0
-            var noiseSeed: UInt32 = 12345
-            for i in 0..<Int(decay * 6 * sampleRate) {
-                let idx = startIndex + i
-                guard idx < count else { break }
-                let t = Double(i) / sampleRate
-                let freq = baseFreq * (1 + 1.6 * exp(-t * 28))           // pitch drop
-                phase += 2 * .pi * freq / sampleRate
-                let env = exp(-t / decay) * min(1, t * 400)               // fast attack, exp decay
-                noiseSeed = noiseSeed &* 1_664_525 &+ 1_013_904_223
-                let noise = (Double(noiseSeed) / Double(UInt32.max) * 2 - 1) * exp(-t * 90)
-                let body = sin(phase) + 0.35 * sin(phase * 2.01) + 0.15 * sin(phase * 3.03)
-                samples[idx] += gain * Float(env * body * 0.6 + noise * 0.12)
-            }
-        }
-
-        addHit(at: 0.70, baseFreq: 72, decay: 0.16, gain: 0.75)   // "ta"
-        addHit(at: 0.96, baseFreq: 52, decay: 0.55, gain: 1.0)    // "dum"
-
-        // Soft shimmering pad swell under the zoom
-        for i in 0..<count {
-            let t = Double(i) / sampleRate
-            guard t > 1.0 else { continue }
-            let env = sin(min((t - 1.0) / 1.2, 1) * .pi) * 0.08
-            let pad = sin(2 * .pi * 220 * t) + sin(2 * .pi * 277.18 * t) + sin(2 * .pi * 329.63 * t)
-            samples[i] += Float(env * pad / 3)
-        }
-
-        // Normalize & encode 16-bit PCM WAV
-        let peak = samples.map { abs($0) }.max() ?? 1
-        let scale: Float = peak > 0 ? 0.92 / peak : 1
-        var pcm = Data(capacity: count * 2)
-        for s in samples {
-            var v = Int16(max(-1, min(1, s * scale)) * Float(Int16.max)).littleEndian
-            withUnsafeBytes(of: &v) { pcm.append(contentsOf: $0) }
-        }
-
-        var wav = Data()
-        func append<T: FixedWidthInteger>(_ value: T) {
-            var v = value.littleEndian
-            withUnsafeBytes(of: &v) { wav.append(contentsOf: $0) }
-        }
-        wav.append(contentsOf: Array("RIFF".utf8)); append(UInt32(36 + pcm.count))
-        wav.append(contentsOf: Array("WAVE".utf8))
-        wav.append(contentsOf: Array("fmt ".utf8)); append(UInt32(16)); append(UInt16(1)); append(UInt16(1))
-        append(UInt32(sampleRate)); append(UInt32(sampleRate * 2)); append(UInt16(2)); append(UInt16(16))
-        wav.append(contentsOf: Array("data".utf8)); append(UInt32(pcm.count))
-        wav.append(pcm)
-        return wav
     }
 }

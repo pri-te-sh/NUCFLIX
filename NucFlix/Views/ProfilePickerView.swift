@@ -30,7 +30,7 @@ struct ProfilePickerView: View {
 
             VStack(spacing: 34) {
                 HStack {
-                    NucFlixWordmark(height: 30)
+                    CouchflixWordmark(height: 30)
                     Spacer()
                     if !cloud.profiles.isEmpty {
                         Button(editing ? "Done" : "Edit") {
@@ -92,7 +92,7 @@ struct ProfilePickerView: View {
                 if let email = cloud.email {
                     VStack(spacing: 6) {
                         Text(email).font(.footnote).foregroundStyle(.white.opacity(0.45))
-                        Button("Sign out of NucFlix") { cloud.signOut() }
+                        Button("Sign out of Couchflix") { cloud.signOut() }
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(.white.opacity(0.7))
                     }
@@ -133,7 +133,7 @@ struct ProfilePickerView: View {
         let context = LAContext()
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else { then(); return }
-        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Open a locked NucFlix profile") { ok, _ in
+        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Open a locked Couchflix profile") { ok, _ in
             if ok { DispatchQueue.main.async(execute: then) }
         }
     }
