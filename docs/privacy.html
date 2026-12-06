@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy: NucFlix and Couchflix</title>
+<meta name="description" content="What the NucFlix and Couchflix apps store, where, and how to delete it.">
+<meta name="theme-color" content="#0b0b0c">
+<style>
+  :root {
+    --bg: #0b0b0c; --bg-card: #17171a; --line: rgba(255,255,255,0.08);
+    --text: #f4f4f5; --text-2: #b4b4bb; --text-3: #7d7d86; --red: #e50914;
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 var(--font); }
+  main { max-width: 760px; margin: 0 auto; padding: 56px 22px 80px; }
+  a { color: #ff5a63; }
+  h1 { font-size: 34px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 20px; margin: 38px 0 10px; }
+  p, li { color: var(--text-2); }
+  ul { padding-left: 20px; }
+  li { margin: 6px 0; }
+  strong { color: var(--text); }
+  .meta { color: var(--text-3); font-size: 14px; margin-bottom: 28px; }
+  .card { background: var(--bg-card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; }
+  .back { display: inline-block; margin-bottom: 26px; color: var(--text-3); text-decoration: none; font-size: 14px; }
+  .back:hover { color: var(--text); }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="./">← Back to NucFlix</a>
+  <h1>Privacy Policy</h1>
+  <div class="meta">NucFlix (TV, Android, web) and Couchflix (iPhone and iPad) · Last updated December 5, 2026</div>
+
+  <div class="card">
+    <p style="margin:0"><strong>In short:</strong> the apps keep your account, profiles and watch history in your own
+    household account so they follow you between devices. There are no ads, no analytics, no tracking, and nothing is
+    sold or shared for marketing. The apps don't host or sell any video. They play the IPTV service you sign in with.</p>
+  </div>
+
+  <h2>What we store</h2>
+  <ul>
+    <li><strong>Account:</strong> your name and email address, and a sign-in handled by Google Firebase Authentication
+      (email and password, or Google sign-in). We never see your password.</li>
+    <li><strong>Profiles:</strong> profile names, avatars, preferences (language, subtitles, kids mode) and an optional
+      profile PIN, stored only as a salted hash.</li>
+    <li><strong>IPTV lines:</strong> the server address, username and password of the IPTV subscriptions you add, so
+      your phones and TVs can use them without retyping. They are readable only by your household account.</li>
+    <li><strong>Viewing data:</strong> My List, Continue Watching progress and the names of devices and TVs you pair.</li>
+  </ul>
+  <p>This data is stored in Google Firebase (Cloud Firestore) and protected by security rules so that only signed-in
+  members of your household can read or change it.</p>
+
+  <h2>What stays on your device</h2>
+  <ul>
+    <li>Downloaded videos and their artwork.</li>
+    <li>Cached images and app settings.</li>
+    <li>Face ID or Touch ID: used only through Apple's system prompt. The app never receives biometric data.</li>
+  </ul>
+
+  <h2>Smart features</h2>
+  <p>Some features, such as smart search and checking which titles suit a kids profile, send the search text or title
+  names to our Firebase Cloud Functions, which ask an AI model for an answer. Only that text is sent, not your name,
+  email or IPTV login, and the answer is not used to identify you.</p>
+
+  <h2>Video and your IPTV provider</h2>
+  <p>Streams, channel lists and artwork come straight from the IPTV provider you sign in to. That provider's own
+  privacy policy covers what it receives. A built-in demo line plays freely licensed sample videos (such as Blender
+  open movies and public test streams).</p>
+
+  <h2>What we don't do</h2>
+  <ul>
+    <li>No advertising, analytics or tracking SDKs, and no tracking across other apps or websites.</li>
+    <li>We don't sell or rent your data or share it with anyone except the service providers above (Google Firebase
+      and the AI model behind smart features) that run the app.</li>
+  </ul>
+
+  <h2>Deleting your data</h2>
+  <p>You can remove profiles, IPTV lines, paired TVs and downloads in the app at any time. To delete your whole account
+  and everything stored with it, open an issue at
+  <a href="https://github.com/pri-te-sh/NUCFLIX/issues">github.com/pri-te-sh/NUCFLIX/issues</a> (no personal details
+  needed in the issue; we'll reply there to confirm it's you). Data is deleted within 30 days.</p>
+
+  <h2>Children</h2>
+  <p>Kids profiles hide titles that aren't suitable for children. Accounts are meant to be created by adults for their
+  household.</p>
+
+  <h2>Changes and contact</h2>
+  <p>If this policy changes, the date at the top changes too. Questions:
+  <a href="https://github.com/pri-te-sh/NUCFLIX/issues">github.com/pri-te-sh/NUCFLIX/issues</a>.</p>
+</main>
+</body>
+</html>
